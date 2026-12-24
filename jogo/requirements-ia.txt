@@ -1,0 +1,3 @@
+# Separacao de vocal por IA (opcional, pesado). Veja o README.
+# Instala o PyTorch junto; com placa de video NVIDIA ele usa a GPU.
+demucs>=4.0

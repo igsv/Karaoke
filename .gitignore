@@ -1,0 +1,46 @@
+# Dados da noite (fila, histórico, contas, favoritas, recordes)
+data/
+**/data/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# Binários embutidos do pacote portable (não vão para o repositório)
+jogo/python/
+jogo/ffmpeg/
+python/
+ffmpeg/
+*.exe
+*.dll
+
+# Músicas baixadas e arquivos de áudio/vídeo
+Músicas Karaokê/
+*.wav
+*.mp3
+*.m4a
+*.ogg
+*.opus
+*.flac
+*.webm
+*.mp4
+*.mkv
+*.lrc
+
+# Estado local do launcher e releases geradas
+.launcher/
+**/.launcher/
+karaoke-releases/
+*.zip
+
+# Temporários e sistema
+*.tmp
+*.temp
+*.log
+*.bak
+.DS_Store
+Thumbs.db
+desktop.ini

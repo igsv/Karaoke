@@ -1,0 +1,1170 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Karaokê da Galera</title>
+<script>
+  // tema antes da primeira pintura, pra não piscar: padrão escuro (azul-marinho)
+  (function(){
+    var pref = 'escuro';
+    try{ pref = localStorage.getItem('karaoke-tema') || 'escuro'; }catch(e){}
+    var efetivo = pref === 'sistema'
+      ? (window.matchMedia && matchMedia('(prefers-color-scheme: light)').matches ? 'claro' : 'escuro')
+      : pref;
+    document.documentElement.dataset.tema = efetivo;
+    document.documentElement.dataset.temaPref = pref;
+  })();
+</script>
+<style>
+  :root,[data-tema="escuro"]{color-scheme:dark;--fundo:#0a1128;--cartao:#14213d;--texto:#eaf0ff;--fraco:#93a5cc;--destaque:#2f6fed;--sobre-destaque:#fff;--borda:#24365e;--campo:#0d1730;--secundario:#1d2c52;--perigo:#5b2333;--verde:#34d399;--vermelho:#f87171}
+  [data-tema="claro"]{color-scheme:light;--fundo:#eef2fb;--cartao:#ffffff;--texto:#14213d;--fraco:#5a6b8c;--destaque:#1d4ed8;--sobre-destaque:#fff;--borda:#c9d6f2;--campo:#f4f7ff;--secundario:#dbe6fb;--perigo:#f6cdd6;--verde:#059669;--vermelho:#dc2626}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,Segoe UI,Roboto,sans-serif;background:var(--fundo);color:var(--texto)}
+  header{display:flex;align-items:center;gap:16px;padding:14px 20px;background:var(--cartao);flex-wrap:wrap}
+  header h1{font-size:22px;margin:0}
+  header .espaco{flex:1}
+  input,button,select{font-size:16px;border-radius:10px;border:1px solid var(--borda);padding:10px 12px;background:var(--campo);color:var(--texto)}
+  button{background:var(--destaque);color:var(--sobre-destaque);border:none;cursor:pointer;font-weight:600}
+  button.secundario{background:var(--secundario);color:var(--texto)}
+  button.perigo{background:var(--perigo);color:var(--texto)}
+  #tema-caixa{position:relative;margin-left:auto}
+  #btn-tema{background:var(--secundario);color:var(--texto);border-radius:999px;width:44px;height:44px;padding:0;font-size:20px;line-height:1}
+  #menu-tema{position:absolute;right:0;top:52px;background:var(--cartao);border:1px solid var(--borda);border-radius:12px;padding:6px;min-width:210px;box-shadow:0 12px 32px rgba(0,0,0,.45);z-index:50;display:none}
+  #menu-tema.aberto{display:block}
+  #menu-tema button{display:flex;width:100%;align-items:center;gap:8px;background:none;color:var(--texto);text-align:left;padding:10px;border-radius:8px;font-weight:500}
+  #menu-tema button:hover{background:var(--secundario)}
+  #menu-tema .marca{margin-left:auto;color:var(--destaque);font-weight:800}
+  button:disabled{opacity:.5;cursor:default}
+  main{display:grid;grid-template-columns:380px 1fr;gap:16px;padding:16px;align-items:start}
+  @media(max-width:900px){main{grid-template-columns:1fr}}
+  .cartao{background:var(--cartao);border-radius:16px;padding:16px;margin-bottom:16px}
+  .cartao h2{margin:0 0 12px;font-size:17px}
+  .linha{display:flex;gap:8px}.linha input{flex:1;min-width:0}
+  .resultado,.item{display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--borda)}
+  .resultado img,.item img{width:72px;height:54px;object-fit:cover;border-radius:8px;background:#000}
+  .resultado .info,.item .info{flex:1;min-width:0}
+  .titulo{font-weight:600;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+  .fraco{color:var(--fraco);font-size:13px}
+  .estado{font-size:13px;font-weight:700}
+  .estado.pronto{color:var(--verde)}.estado.erro{color:var(--vermelho)}
+  #palco{position:relative;border-radius:16px;overflow:hidden;background:#000;min-height:480px}
+  #arte{position:absolute;inset:0;background-size:cover;background-position:center;filter:blur(2px);opacity:.55;transition:opacity .3s}
+  #veu{position:absolute;inset:0;background:#000;opacity:.45}
+  #letra{position:relative;height:480px;overflow-y:auto;padding:180px 24px;text-align:center;scrollbar-width:none}
+  #letra::-webkit-scrollbar{display:none}
+  #letra p{margin:14px 0;font-size:34px;line-height:1.35;color:#c3d2f5;cursor:pointer;text-shadow:0 2px 8px #000}
+  #letra p.atual{color:#fff;font-weight:800;transform:scale(1.06)}
+  #letra p.passou{opacity:.45}
+  #controles{position:relative;background:rgba(6,10,26,.92);padding:14px 16px;display:flex;flex-wrap:wrap;gap:14px;align-items:center}
+  #controles label{font-size:13px;color:#aebadd;display:flex;flex-direction:column;gap:4px}
+  #controles .fraco{color:#aebadd}
+  #palco.tela-cheia{border-radius:0}
+  #palco.tela-cheia #letra{height:calc(100vh - 120px);padding-top:32vh}
+  #palco.esconder #controles{display:none}
+  #palco.esconder #letra{height:100vh}
+  #qr{text-align:center}
+  #qr img{width:180px;height:180px;background:#fff;border-radius:12px;padding:6px}
+  dialog{background:var(--cartao);color:var(--texto);border:none;border-radius:16px;max-width:560px;width:92vw}
+  dialog::backdrop{background:rgba(0,0,0,.7)}
+  .grade-arte{display:grid;grid-template-columns:repeat(auto-fill,110px);gap:10px}
+  .grade-arte img{width:110px;height:110px;object-fit:cover;border-radius:10px;cursor:pointer}
+  #previa{width:100%;aspect-ratio:16/9;border:0;border-radius:12px;display:none;margin-top:10px}
+  .aviso{font-size:13px;color:var(--fraco)}
+  .item.a-seguir{background:var(--secundario);border:2px solid var(--destaque);border-radius:12px;padding:10px}
+  .selo{display:inline-block;background:var(--destaque);color:var(--sobre-destaque);border-radius:999px;padding:2px 10px;font-size:12px;font-weight:800}
+  .posicao{display:inline-block;background:var(--campo);border:1px solid var(--borda);border-radius:999px;padding:2px 9px;font-size:12px;font-weight:800}
+  .usuario{display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--borda)}
+  .usuario .info{flex:1;min-width:0}
+  .usuario .apelido{font-size:22px;font-weight:800;line-height:1.15}
+  .usuario .dispositivo{color:var(--fraco);font-size:13px}
+  .ponto{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--verde)}
+  .ponto.fora{background:var(--fraco)}
+  .grade-recordes{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}
+  .recorde{background:var(--campo);border:1px solid var(--borda);border-radius:12px;padding:12px;text-align:center}
+  .recorde .numero{font-size:34px;font-weight:800;line-height:1.1;color:var(--texto)}
+  .recorde .rotulo{color:var(--fraco);font-size:12px;margin-top:4px}
+  .botao-link{background:var(--secundario);color:var(--texto);border-radius:10px;padding:10px 12px;font-weight:600;text-decoration:none;font-size:16px;white-space:nowrap}
+  .guia{max-width:920px;margin:0 auto;padding:4px 16px 10px}
+  .guia>h2{font-size:22px;margin:10px 0 4px}
+  .guia details{background:var(--cartao);border-radius:14px;padding:14px 16px;margin-bottom:10px}
+  .guia summary{font-weight:800;font-size:17px;cursor:pointer;padding:2px 0}
+  .guia p,.guia li{line-height:1.55}
+  .guia ul{margin:8px 0;padding-left:22px}
+  .guia figure{margin:12px auto;max-width:450px;text-align:center}
+  .guia figcaption{color:var(--fraco);font-size:13px;margin-top:6px}
+  .guia svg{width:100%;height:auto;border-radius:12px;display:block}
+  .guia svg text{font-family:system-ui,Segoe UI,Roboto,sans-serif}
+  .m-fundo{fill:var(--campo)} .m-caixa{fill:var(--cartao);stroke:var(--borda)}
+  .m-destaque{fill:var(--destaque)} .m-sec{fill:var(--secundario)}
+  .m-texto{fill:var(--texto)} .m-fraco{fill:var(--fraco)} .m-sobre{fill:var(--sobre-destaque)}
+  .m-verde{fill:var(--verde)} .m-qr{fill:#14213d} .m-qr-fundo{fill:#fff}
+  .guia .rolagem{overflow-x:auto}
+  .guia table{width:100%;border-collapse:collapse;font-size:14px;min-width:520px}
+  .guia th,.guia td{padding:8px;border-bottom:1px solid var(--borda);text-align:left;vertical-align:top}
+</style>
+</head>
+<body>
+<header>
+  <h1>🎤 Karaokê da Galera</h1><span class="fraco">v1.3.0</span>
+  <div class="espaco"></div>
+  <label class="fraco">Seu nome
+    <input id="nome" placeholder="Ex.: Igor" maxlength="40" required>
+  </label>
+  <label class="fraco">Código da sessão
+    <input id="codigo" placeholder="ABC123" maxlength="6" style="text-transform:uppercase;width:110px">
+  </label>
+  <span class="fraco">nome + código são obrigatórios pra pedir música</span>
+  <a class="botao-link" href="#como-jogar" title="Guia completo do jogo, com imagens de exemplo">❓ Como jogar</a>
+  <button class="secundario" id="btn-pasta-menu" style="display:none" title="Abrir a pasta de músicas no explorador de arquivos">📁 Pasta de músicas</button>
+  <button class="secundario" id="btn-encerrar-menu" style="display:none" title="Encerrar a noite e fechar o jogo">🌙 Encerrar noite</button>
+  <div id="tema-caixa">
+    <button id="btn-tema" title="Tema: claro, escuro ou seguir o sistema" aria-label="Escolher tema" aria-haspopup="true">🌙</button>
+    <div id="menu-tema" role="menu">
+      <button data-tema-opcao="claro">☀️ Tema claro <span class="marca"></span></button>
+      <button data-tema-opcao="escuro">🌙 Tema escuro <span class="marca"></span></button>
+      <button data-tema-opcao="sistema">🖥️ Seguir o sistema <span class="marca"></span></button>
+    </div>
+  </div>
+</header>
+
+<main>
+  <section>
+    <div class="cartao" id="qr">
+      <h2>🎟️ Sessão da noite</h2>
+      <p id="sessao-nome" style="font-size:24px;font-weight:800;margin:4px 0;display:none"></p>
+      <p id="sessao-estado" class="fraco">carregando…</p>
+      <p id="sessao-codigo" style="font-size:40px;font-weight:800;letter-spacing:4px;margin:8px 0;display:none"></p>
+      <img id="sessao-qr" alt="QR code para entrar" style="display:none">
+      <p class="fraco" id="endereco"></p>
+      <div id="form-sessao" style="display:none;text-align:left">
+        <label class="fraco">Nome da sessão
+          <input id="nova-sessao-nome" placeholder="Ex.: Noite do Leo" maxlength="80" style="width:100%">
+        </label>
+        <p class="fraco" style="margin:10px 0 4px">Como a galera entra (o que aparece nesta tela)</p>
+        <label><input type="radio" name="nova-entrada" value="codigo"> Só código</label>
+        <label><input type="radio" name="nova-entrada" value="qr"> Só QR Code</label>
+        <label><input type="radio" name="nova-entrada" value="ambos" checked> Código e QR Code</label>
+        <div class="linha" style="margin-top:10px;flex-wrap:wrap">
+          <label class="fraco">Limite de pessoas
+            <input id="nova-sessao-limite" type="number" value="20" min="1" step="1" style="width:90px">
+          </label>
+          <label class="fraco">Limite de músicas salvas (GB, vazio = sem limite)
+            <input id="nova-sessao-gb" type="number" min="0" step="any" placeholder="Ex.: 10" style="width:90px">
+          </label>
+        </div>
+        <p class="fraco" style="margin:10px 0 4px">Arquivos das músicas</p>
+        <label style="display:block"><input type="radio" name="novo-modo" value="temporario"> ⏳ Temporários — entrou música nova, os arquivos da anterior são excluídos (não enche o armazenamento)</label>
+        <label style="display:block"><input type="radio" name="novo-modo" value="fixo" checked> 💾 Baixados/fixos — ficam no disco; ao fechar, o jogo pergunta se deseja salvar</label>
+        <p class="aviso">Limite de pessoas: mínimo 1, sem máximo (0 ou negativo vira 1 sozinho). Batido o limite de GB das salvas, as próximas músicas entram na regra temporária. Por enquanto é só local: nada de host online.</p>
+      </div>
+      <div class="linha" style="justify-content:center;flex-wrap:wrap">
+        <button id="btn-criar-sessao">Criar nova sessão</button>
+        <button class="secundario" id="btn-pasta-lobby" style="display:none">📁 Pasta de músicas</button>
+        <button class="secundario" id="btn-encerrar-lobby" style="display:none">🌙 Encerrar noite</button>
+      </div>
+      <p class="aviso">O host loga com a conta dele e cria a sessão aqui no PC; a galera entra pelo celular no mesmo Wi-Fi, com nome + código. Criar outra sessão invalida o código anterior.</p>
+    </div>
+
+    <div class="cartao" id="painel-usuarios" style="display:none">
+      <h2>👥 Quem está na sessão</h2>
+      <div id="usuarios"><p class="fraco">Ninguém entrou ainda. A galera aparece aqui ao entrar com código + nome.</p></div>
+      <p class="aviso">Moderador pode remover música de qualquer pessoa. Usuário comum só remove as próprias. A troca vale na hora e fica salva no aparelho da pessoa.</p>
+    </div>
+
+    <div class="cartao" id="cartao-conta">
+      <h2>👤 Minha conta</h2>
+      <div id="conta-deslogado">
+        <div class="linha" style="flex-wrap:wrap">
+          <input id="conta-usuario" placeholder="Usuário (qualquer caractere)" autocomplete="username" maxlength="40">
+          <input id="conta-senha" type="password" placeholder="Senha" autocomplete="current-password">
+        </div>
+        <div class="linha" style="margin-top:8px">
+          <button id="btn-conta-entrar">Entrar</button>
+          <button class="secundario" id="btn-conta-criar">Criar conta</button>
+        </div>
+        <p class="aviso">Usuário é único (não pode repetir). A conta guarda suas músicas favoritas neste PC do host. Sem recuperação de senha por enquanto — guarde bem a sua!</p>
+      </div>
+      <div id="conta-logado" style="display:none">
+        <p style="margin:4px 0">Logado como <strong id="conta-nome"></strong> ⭐</p>
+        <button class="secundario" id="btn-conta-sair">Sair da conta</button>
+      </div>
+    </div>
+
+    <div class="cartao" id="cartao-favoritas" style="display:none">
+      <h2>⭐ Minhas favoritas</h2>
+      <div id="favoritas"><p class="fraco">Nenhuma favorita ainda. Toque na ⭐ numa música da busca ou da fila.</p></div>
+      <p class="aviso">Um clique em “Adicionar à fila” e ela entra na sessão, sem pesquisar de novo.</p>
+    </div>
+
+    <div class="cartao" id="cartao-recordes" style="display:none">
+      <h2>🏆 Meus recordes</h2>
+      <div id="recordes"><p class="fraco">Carregando seus recordes…</p></div>
+      <p class="aviso">Estatística da sua conta neste PC do host — nada de pontuação de karaokê, só os números das suas noites. 🎤</p>
+    </div>
+
+    <div class="cartao">
+      <h2>🔎 Buscar música</h2>
+      <form class="linha" id="form-busca">
+        <input id="busca" placeholder="Artista e música…" autocomplete="off">
+        <button type="submit" id="btn-buscar">Buscar</button>
+      </form>
+      <iframe id="previa" allow="autoplay; encrypted-media" allowfullscreen></iframe>
+      <div id="resultados"></div>
+    </div>
+
+    <div class="cartao">
+      <h2>🎶 Fila</h2>
+      <div id="fila"><p class="fraco">Ninguém pediu nada ainda. Seja o primeiro!</p></div>
+    </div>
+
+    <div class="cartao">
+      <h2>🕘 Histórico</h2>
+      <div class="linha">
+        <input id="busca-historico" placeholder="Filtrar por pessoa ou música…" autocomplete="off">
+        <button class="secundario" id="btn-limpar-historico" title="Só funciona no PC do dono da festa">Limpar</button>
+      </div>
+      <div id="historico"><p class="fraco">Nenhuma música pedida ainda.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <div id="palco">
+      <div id="arte"></div><div id="veu"></div>
+      <div id="letra"><p class="atual">Escolha uma música pronta na fila 🎤</p></div>
+      <div id="controles">
+        <button id="btn-tocar">▶ Cantar</button>
+        <button class="secundario" id="btn-parar">⏹</button>
+        <button class="secundario" id="btn-votar-pular" style="display:none">⏭️ Votar para pular</button>
+        <button class="perigo" id="btn-pular" style="display:none">⏭️ Pular agora</button>
+        <span class="fraco" id="agora"></span>
+        <label>Instrumental <input type="range" id="vol-inst" min="0" max="100" value="100"></label>
+        <label>Voz original <input type="range" id="vol-vocal" min="0" max="100" value="0"></label>
+        <label>Backing vocal <input type="range" id="vol-backing" min="0" max="100" value="100"></label>
+        <label>Letra <input type="range" id="tam-letra" min="20" max="64" value="34"></label>
+        <label>Fundo <input type="range" id="contraste" min="0" max="90" value="45"></label>
+        <span>
+          <button class="secundario" id="sync-menos">−0,5s</button>
+          <span class="fraco" id="sync-valor">0,0s</span>
+          <button class="secundario" id="sync-mais">+0,5s</button>
+        </span>
+        <button class="secundario" id="btn-letra">Trocar letra</button>
+        <button class="secundario" id="btn-arte">Trocar fundo</button>
+        <button class="secundario" id="btn-tela">⛶ Tela cheia</button>
+      </div>
+    </div>
+    <p class="aviso">Dica de sincronia: se a letra estiver adiantada ou atrasada, clique na linha que está sendo cantada agora, ou use os botões −0,5s / +0,5s. Na tela cheia, mexa o mouse para os controles voltarem.</p>
+  </section>
+</main>
+<section class="guia" id="como-jogar">
+  <h2>❓ Como jogar</h2>
+  <p class="fraco">Tudo explicadinho, com imagens de exemplo. Toque num tópico para abrir.</p>
+
+  <details open>
+    <summary>🎤 O que é o jogo (e por que ele é local)</summary>
+    <p>O Karaokê da Galera é um karaokê caseiro: o <strong>host</strong> (quem hospeda a noite) roda o jogo no <strong>PC</strong>, e a galera entra pelo <strong>celular</strong>, todo mundo na <strong>mesma rede Wi-Fi</strong> da casa. Cada pessoa pede suas músicas pelo celular, elas entram numa fila compartilhada, e o palco — com a letra sincronizada — aparece na tela do PC (vale ligar na TV!).</p>
+    <ul>
+      <li>🏠 <strong>É local de propósito:</strong> nada de host online por enquanto. Quem não está na casa não entra na sala.</li>
+      <li>🪟 <strong>O site é só vitrine:</strong> a página na internet serve para baixar o <strong>launcher</strong> ou a versão <strong>portable</strong>. O jogo de verdade roda no PC do host.</li>
+      <li>🎶 A música é baixada, a voz é separada do instrumental e a letra sincronizada aparece no palco.</li>
+    </ul>
+  </details>
+
+  <details>
+    <summary>🚀 Launcher: baixar uma vez e só jogar</summary>
+    <p>O launcher é um programinha leve que você baixa <strong>uma única vez</strong> (igual ao do Clone Hero). Depois disso:</p>
+    <ul>
+      <li>🔄 Ao abrir, ele confere se saiu versão nova. Se tiver, avisa <em>“seu jogo está desatualizado, deseja atualizar?”</em> e baixa <strong>só os arquivos que mudaram</strong> — nada de baixar tudo de novo.</li>
+      <li>📋 No quadrinho ao lado ficam os <strong>patch notes</strong> do último patch: ✨ novidades, 🔧 coisas alteradas e 🗑️ coisas removidas.</li>
+      <li>👤 Dá para entrar na sua conta direto no launcher.</li>
+      <li>▶️ O botão <strong>Jogar</strong> sobe o karaokê e abre o navegador já na tela do jogo.</li>
+      <li>🎒 Prefere sem launcher? Existe a versão <strong>portable</strong>: baixar, extrair e rodar, tudo dentro da pasta.</li>
+    </ul>
+    <figure>
+      <svg viewBox="0 0 440 240" role="img" aria-label="Exemplo da janela do launcher com o quadrinho de patch notes">
+        <rect class="m-fundo" width="440" height="240" rx="12"/>
+        <text class="m-texto" x="20" y="36" font-size="19" font-weight="800">🎤 Karaokê da Galera</text>
+        <text class="m-fraco" x="20" y="58" font-size="12">Instalado: v1.3.0 · Publicado: v1.4.0</text>
+        <rect class="m-caixa" x="20" y="74" width="180" height="86" rx="10"/>
+        <text class="m-texto" x="34" y="98" font-size="14" font-weight="700">👤 Minha conta</text>
+        <rect class="m-fundo" x="34" y="108" width="152" height="22" rx="6"/>
+        <text class="m-fraco" x="42" y="123" font-size="12">Igor</text>
+        <rect class="m-fundo" x="34" y="134" width="152" height="22" rx="6"/>
+        <text class="m-fraco" x="42" y="149" font-size="12">••••••••</text>
+        <rect class="m-destaque" x="20" y="176" width="104" height="38" rx="9"/>
+        <text class="m-sobre" x="72" y="200" font-size="14" font-weight="700" text-anchor="middle">Atualizar</text>
+        <rect class="m-sec" x="132" y="176" width="92" height="38" rx="9"/>
+        <text class="m-texto" x="178" y="200" font-size="14" font-weight="700" text-anchor="middle">▶ Jogar</text>
+        <rect class="m-caixa" x="238" y="20" width="182" height="194" rx="10"/>
+        <text class="m-texto" x="254" y="46" font-size="14" font-weight="700">📋 Patch notes</text>
+        <text class="m-texto" x="254" y="70" font-size="12" font-weight="700">✨ Novidades</text>
+        <text class="m-fraco" x="262" y="88" font-size="11">• Recordes do usuário</text>
+        <text class="m-texto" x="254" y="114" font-size="12" font-weight="700">🔧 Alteradas</text>
+        <text class="m-fraco" x="262" y="132" font-size="11">• Fila mostra a posição</text>
+        <text class="m-texto" x="254" y="158" font-size="12" font-weight="700">🗑️ Removidas</text>
+        <text class="m-fraco" x="262" y="176" font-size="11">• Placar de pontuação</text>
+      </svg>
+      <figcaption>Exemplo: o launcher, com login, botões Atualizar/Jogar e o quadrinho de patch notes.</figcaption>
+    </figure>
+  </details>
+
+  <details>
+    <summary>👤 Conta, favoritas e recordes</summary>
+    <ul>
+      <li>📝 <strong>Criar conta é rapidinho:</strong> escolha um <strong>usuário único</strong> (não pode repetir; aceita qualquer caractere) e uma <strong>senha</strong>. A senha fica guardada com segurança, nunca em texto puro.</li>
+      <li>⚠️ <strong>Sem recuperação de senha por enquanto</strong> (isso é plano futuro, com e-mail). Guarde bem a sua!</li>
+      <li>🏠 Nesta fase a conta mora no <strong>PC do host</strong>: suas favoritas e recordes vivem ali. Trocou de casa/host, a conta não acompanha (ainda).</li>
+      <li>⭐ <strong>Favoritas:</strong> toque na ⭐ numa música da busca ou da fila para guardar. Numa sessão, é <strong>um clique em “Adicionar à fila”</strong> e ela entra — sem pesquisar de novo.</li>
+      <li>🏆 <strong>Recordes:</strong> sessões criadas como host, gente simultânea na sua sala, pessoas diferentes que já entraram, músicas cantadas, maior noite, música mais pedida e mais. É estatística das suas noites, <strong>não é pontuação</strong> de karaokê.</li>
+      <li>🎤 <strong>Tudo só vale cantada até o final:</strong> a música precisa chegar ao fim no palco para contar nas cantadas, nas tocadas nas suas salas e na maior sessão. <strong>Pular não conta</strong> em nenhum dos três — nem por voto, nem no skip forçado.</li>
+    </ul>
+  </details>
+
+  <details>
+    <summary>🖥️ Host: criando a sessão da noite</summary>
+    <p>O host é o PC que está hospedando a noite. Para criar a sala:</p>
+    <ul>
+      <li>👤 <strong>Logue com a sua conta</strong> no jogo — você fica registrado como dono da sessão.</li>
+      <li>🏷️ Dê um <strong>nome à sessão</strong>, do jeito que quiser (ex.: “Noite do Leo”).</li>
+      <li>🎟️ Escolha como a galera entra — o que aparece na sua tela: <strong>só código</strong>, <strong>só QR Code</strong> ou <strong>código e QR Code</strong>. O código tem 3 letras + 3 números (ex.: ABC123).</li>
+      <li>👥 Defina o <strong>limite de pessoas</strong>: mínimo 1, sem máximo. Colocou 0 ou número negativo? O jogo ajusta para 1 sozinho, sem crashar. Sala cheia recusa quem tentar entrar, com mensagem clara.</li>
+      <li>🔁 Criar uma sessão nova invalida o código anterior.</li>
+    </ul>
+    <figure>
+      <svg viewBox="0 0 440 240" role="img" aria-label="Exemplo da tela de entrada com código da sessão e QR code">
+        <rect class="m-fundo" width="440" height="240" rx="12"/>
+        <rect class="m-caixa" x="70" y="18" width="300" height="204" rx="14"/>
+        <text class="m-texto" x="220" y="50" font-size="16" font-weight="700" text-anchor="middle">🎟️ Noite do Leo</text>
+        <text class="m-fraco" x="220" y="72" font-size="12" text-anchor="middle">Entre pelo celular, no mesmo Wi-Fi:</text>
+        <text class="m-texto" x="150" y="128" font-size="34" font-weight="800" letter-spacing="3" text-anchor="middle">ABC123</text>
+        <rect class="m-qr-fundo" x="252" y="86" width="84" height="84" rx="8"/>
+        <g class="m-qr">
+          <rect x="260" y="94" width="18" height="18"/><rect x="310" y="94" width="18" height="18"/>
+          <rect x="260" y="144" width="18" height="18"/><rect x="286" y="102" width="8" height="8"/>
+          <rect x="302" y="118" width="8" height="8"/><rect x="286" y="126" width="8" height="8"/>
+          <rect x="294" y="142" width="8" height="8"/><rect x="318" y="134" width="8" height="8"/>
+          <rect x="310" y="152" width="8" height="8"/><rect x="286" y="154" width="8" height="8"/>
+        </g>
+        <rect class="m-qr-fundo" x="266" y="100" width="6" height="6"/><rect class="m-qr-fundo" x="316" y="100" width="6" height="6"/><rect class="m-qr-fundo" x="266" y="150" width="6" height="6"/>
+        <text class="m-fraco" x="220" y="202" font-size="12" text-anchor="middle">código ou QR Code — o host escolhe o que aparece</text>
+      </svg>
+      <figcaption>Exemplo: a tela do host mostrando o código e o QR Code para a galera entrar.</figcaption>
+    </figure>
+    <p>No <strong>painel do host</strong> você vê quem está na sessão agora: o apelido bem grande e, embaixo, o aparelho da pessoa. É ali que você promove alguém a <strong>moderador</strong> (ou volta para comum) — vale na hora e fica salvo no aparelho dela.</p>
+    <figure>
+      <svg viewBox="0 0 440 220" role="img" aria-label="Exemplo do painel do host com quem está na sessão">
+        <rect class="m-fundo" width="440" height="220" rx="12"/>
+        <rect class="m-caixa" x="20" y="16" width="400" height="188" rx="14"/>
+        <text class="m-texto" x="38" y="46" font-size="15" font-weight="700">👥 Quem está na sessão</text>
+        <circle class="m-verde" cx="46" cy="82" r="6"/>
+        <text class="m-texto" x="64" y="88" font-size="24" font-weight="800">Leo</text>
+        <text class="m-fraco" x="64" y="108" font-size="12">S23 de Leo</text>
+        <rect class="m-sec" x="300" y="68" width="102" height="32" rx="8"/>
+        <text class="m-texto" x="351" y="89" font-size="12" font-weight="600" text-anchor="middle">Tornar moderador</text>
+        <circle class="m-verde" cx="46" cy="146" r="6"/>
+        <text class="m-texto" x="64" y="152" font-size="24" font-weight="800">Igor</text>
+        <text class="m-fraco" x="64" y="172" font-size="12">S23 de Igor · 👤 conta Igor</text>
+        <rect class="m-destaque" x="232" y="132" width="104" height="26" rx="13"/>
+        <text class="m-sobre" x="284" y="149" font-size="12" font-weight="800" text-anchor="middle">🛡️ moderador</text>
+        <rect class="m-sec" x="344" y="129" width="58" height="32" rx="8"/>
+        <text class="m-texto" x="373" y="150" font-size="12" font-weight="600" text-anchor="middle">Comum</text>
+      </svg>
+      <figcaption>Exemplo: painel do host — apelido grande, aparelho embaixo e o botão de moderador.</figcaption>
+    </figure>
+    <p class="fraco">O nome do aparelho depende do navegador da pessoa: às vezes vem o modelo, às vezes só “Android” ou “iPhone”. O jogo mostra o que der, sem inventar.</p>
+  </details>
+
+  <details>
+    <summary>💾 Arquivos das músicas: temporário × fixo</summary>
+    <p>Na criação da sala, o host escolhe o que acontece com os arquivos das músicas:</p>
+    <ul>
+      <li>⏳ <strong>Temporários:</strong> a música baixa, toca e pode repetir sem rebaixar. Entrou uma música nova, os arquivos da anterior são excluídos e só os da nova ficam. Perfeito para <strong>não encher o armazenamento</strong>. (A que está tocando e a próxima da fila são protegidas, para nada sumir no meio do palco.)</li>
+      <li>💾 <strong>Baixados/fixos:</strong> as músicas da noite ficam no disco. Ao fechar o jogo, aparece o aviso <em>“você está saindo sem manter as músicas salvas neste dispositivo — deseja salvar?”</em> Se salvar, ficam <strong>para sempre no SSD</strong> (deletar depois é por sua conta, nos seus arquivos); se não, são apagadas.</li>
+      <li>📏 <strong>Limite de gigas:</strong> o host pode limitar quanto as músicas salvas ocupam (ex.: 10 GB). Bateu o limite, as próximas músicas voltam para a regra temporária.</li>
+      <li>📁 <strong>Pasta de músicas:</strong> o botão no menu e no lobby abre o explorador de arquivos direto em <strong>Documentos → Músicas Karaokê</strong>. Cada música tem sua pastinha com o nome do vídeo e todos os arquivos dentro (áudio, instrumental, vocal, letra, capa).</li>
+      <li>🌙 <strong>Encerrar noite:</strong> o botão encerra a sessão e fecha o jogo, perguntando antes sobre salvar as músicas, se for o caso.</li>
+    </ul>
+  </details>
+
+  <details>
+    <summary>📱 Convidado: entrando e pedindo música</summary>
+    <ul>
+      <li>🎟️ Entre pelo celular no <strong>mesmo Wi-Fi</strong>, com o <strong>código</strong> da tela do PC (ou escaneando o <strong>QR Code</strong>) e o seu <strong>nome</strong> — os dois são obrigatórios.</li>
+      <li>🔎 Busque a música, ouça a prévia se quiser, e toque em <strong>Adicionar</strong>. Ela baixa, separa a voz e fica pronta na fila.</li>
+      <li>🎶 Você vê a <strong>fila inteira</strong>: a posição de cada música (#1, #2…), quem pediu, o que está <strong>tocando agora</strong> e o que vem <strong>a seguir</strong> — inclusive onde estão as suas.</li>
+      <li>🗑️ Você pode apagar <strong>só as suas</strong> músicas. Quem apaga qualquer uma é o <strong>moderador</strong> e o <strong>host</strong>.</li>
+      <li>⏭️ <strong>Voto para pular:</strong> não aguentou a música do palco? Vote pelo celular. Se a <strong>maioria dos presentes</strong> votar, pula para a próxima. Moderador e host pulam direto, sem votação.</li>
+      <li>⭐ Logado na sua conta, suas <strong>favoritas</strong> entram na fila com um clique.</li>
+    </ul>
+    <figure>
+      <svg viewBox="0 0 440 230" role="img" aria-label="Exemplo da fila com posição, tocando agora e a seguir">
+        <rect class="m-fundo" width="440" height="230" rx="12"/>
+        <rect class="m-caixa" x="20" y="16" width="400" height="198" rx="14"/>
+        <text class="m-texto" x="38" y="44" font-size="15" font-weight="700">🎶 Fila</text>
+        <rect class="m-sec" x="38" y="56" width="64" height="22" rx="11"/>
+        <text class="m-texto" x="70" y="71" font-size="12" font-weight="800" text-anchor="middle">#1</text>
+        <rect class="m-destaque" x="110" y="56" width="128" height="22" rx="11"/>
+        <text class="m-sobre" x="174" y="71" font-size="12" font-weight="800" text-anchor="middle">🎤 Tocando agora</text>
+        <text class="m-texto" x="38" y="98" font-size="14" font-weight="600">Legião Urbana — Tempo Perdido</text>
+        <text class="m-fraco" x="38" y="116" font-size="12">pedido por Igor · ✅ pronto pra cantar</text>
+        <rect class="m-sec" x="30" y="128" width="380" height="44" rx="10"/>
+        <rect class="m-sec" x="38" y="138" width="64" height="22" rx="11"/>
+        <text class="m-texto" x="70" y="153" font-size="12" font-weight="800" text-anchor="middle">#2</text>
+        <rect class="m-destaque" x="110" y="138" width="86" height="22" rx="11"/>
+        <text class="m-sobre" x="153" y="153" font-size="12" font-weight="800" text-anchor="middle">▶ A seguir</text>
+        <text class="m-texto" x="206" y="153" font-size="13" font-weight="600">Fresno — We'll Fight Together (sua)</text>
+        <rect class="m-sec" x="38" y="184" width="64" height="22" rx="11"/>
+        <text class="m-texto" x="70" y="199" font-size="12" font-weight="800" text-anchor="middle">#3</text>
+        <text class="m-texto" x="112" y="199" font-size="13">Pitty — Máscara · pedido por Ana</text>
+      </svg>
+      <figcaption>Exemplo: a fila que todo mundo vê no celular, com posição, “tocando agora” e “a seguir”.</figcaption>
+    </figure>
+  </details>
+
+  <details>
+    <summary>🎤 Palco: letra, sincronia e volumes</summary>
+    <ul>
+      <li>🎵 A <strong>letra sincronizada</strong> rola no palco e a linha atual fica destacada, com a capa do álbum ao fundo.</li>
+      <li>⏱️ Letra adiantada ou atrasada? <strong>Clique na linha que está sendo cantada agora</strong>, ou ajuste com os botões <strong>−0,5s / +0,5s</strong>. Também dá para trocar a letra se ela vier errada.</li>
+      <li>🔊 Volumes separados: <strong>instrumental</strong>, <strong>voz original</strong> (para dar uma ajudinha) e <strong>backing vocal</strong>. Tem ainda tamanho da letra e escurecimento do fundo.</li>
+      <li>⛶ <strong>Tela cheia</strong> esconde os controles; mexa o mouse que eles voltam. Perfeito para a TV.</li>
+      <li>🌙 O botão de sol/lua no canto superior troca o tema: <strong>claro</strong>, <strong>escuro</strong> (azul-marinho, o padrão) ou <strong>seguir o sistema</strong>. A escolha fica salva no aparelho.</li>
+    </ul>
+    <figure>
+      <svg viewBox="0 0 440 220" role="img" aria-label="Exemplo do palco com a letra sincronizada">
+        <rect width="440" height="220" rx="12" fill="#060a1a"/>
+        <text x="220" y="58" font-size="17" fill="#5a6b8c" text-anchor="middle">♪ linha que já passou ♪</text>
+        <text x="220" y="104" font-size="24" font-weight="800" fill="#ffffff" text-anchor="middle">🎤 a linha de agora, destacada</text>
+        <text x="220" y="144" font-size="17" fill="#c3d2f5" text-anchor="middle">a próxima linha vem aí…</text>
+        <rect x="20" y="172" width="400" height="34" rx="9" fill="#0d1730"/>
+        <text x="220" y="194" font-size="12" fill="#aebadd" text-anchor="middle">▶ Cantar · ⏭️ Votar para pular · −0,5s 0,0s +0,5s · ⛶ Tela cheia</text>
+      </svg>
+      <figcaption>Exemplo: o palco com a letra sincronizada e os controles embaixo.</figcaption>
+    </figure>
+  </details>
+
+  <details>
+    <summary>⚖️ Quem pode o quê (regras rápidas)</summary>
+    <div class="rolagem">
+    <table>
+      <tr><th></th><th>Usuário comum</th><th>Moderador</th><th>Host (PC)</th></tr>
+      <tr><td><strong>Entrar e pedir música</strong></td><td>✅</td><td>✅</td><td>✅</td></tr>
+      <tr><td><strong>Ver a fila toda e o “a seguir”</strong></td><td>✅</td><td>✅</td><td>✅</td></tr>
+      <tr><td><strong>Apagar música da fila</strong></td><td>só as próprias</td><td>qualquer uma</td><td>qualquer uma</td></tr>
+      <tr><td><strong>Pular a música do palco</strong></td><td>votando (maioria pula)</td><td>direto, à força</td><td>direto, à força</td></tr>
+      <tr><td><strong>Criar sessão, nome, entrada e limites</strong></td><td>—</td><td>—</td><td>✅</td></tr>
+      <tr><td><strong>Ver quem está na sessão e promover moderador</strong></td><td>—</td><td>—</td><td>✅</td></tr>
+      <tr><td><strong>Pasta de músicas e encerrar a noite</strong></td><td>—</td><td>—</td><td>✅</td></tr>
+    </table>
+    </div>
+    <p class="fraco">Resumo da noite: host loga, cria a sessão e mostra o código/QR → galera entra pelo celular e pede música → fila anda, palco canta até o final (pular não conta nos recordes!) → host encerra a noite e decide se salva as músicas. Boa cantoria! 🎤</p>
+  </details>
+</section>
+<footer style="text-align:center;padding:10px;font-size:11px;color:var(--fraco)">Karaokê da Galera v1.3.0 · © 2026 Igor Gabriel de Souza Vieira</footer>
+
+<dialog id="dialogo"><div id="dialogo-conteudo"></div>
+  <p style="text-align:right"><button class="secundario" onclick="document.getElementById('dialogo').close()">Fechar</button></p>
+</dialog>
+
+<audio id="audio-inst" preload="auto"></audio>
+<audio id="audio-vocal" preload="auto"></audio>
+<audio id="audio-backing" preload="auto"></audio>
+
+<script>
+const $ = id => document.getElementById(id);
+
+// ---------- tema: claro / escuro (padrão, azul-marinho) / seguir o sistema
+const sistemaClaro = window.matchMedia ? matchMedia('(prefers-color-scheme: light)') : null;
+function aplicarTema(pref){
+  const efetivo = pref === 'sistema' ? (sistemaClaro && sistemaClaro.matches ? 'claro' : 'escuro') : pref;
+  document.documentElement.dataset.tema = efetivo;
+  document.documentElement.dataset.temaPref = pref;
+  $('btn-tema').textContent = efetivo === 'claro' ? '☀️' : '🌙';
+  document.querySelectorAll('#menu-tema [data-tema-opcao]').forEach(b => {
+    b.querySelector('.marca').textContent = b.dataset.temaOpcao === pref ? '✓' : '';
+  });
+}
+aplicarTema(document.documentElement.dataset.temaPref || 'escuro');
+$('btn-tema').onclick = e => { e.stopPropagation(); $('menu-tema').classList.toggle('aberto'); };
+document.addEventListener('click', e => {
+  if(!$('tema-caixa').contains(e.target)) $('menu-tema').classList.remove('aberto');
+});
+document.querySelectorAll('#menu-tema [data-tema-opcao]').forEach(b => {
+  b.onclick = () => {
+    const pref = b.dataset.temaOpcao;
+    try{ localStorage.setItem('karaoke-tema', pref); }catch(e){}
+    aplicarTema(pref);
+    $('menu-tema').classList.remove('aberto');
+  };
+});
+if(sistemaClaro && sistemaClaro.addEventListener)
+  sistemaClaro.addEventListener('change', () => {
+    if(document.documentElement.dataset.temaPref === 'sistema') aplicarTema('sistema');
+  });
+const token = localStorage.getItem('karaoke-token') || (()=>{const t=Math.random().toString(36).slice(2)+Date.now();localStorage.setItem('karaoke-token',t);return t;})();
+$('nome').value = localStorage.getItem('karaoke-nome') || '';
+$('nome').addEventListener('input', e => localStorage.setItem('karaoke-nome', e.target.value));
+
+let fila = [], atual = null, linhas = [], ajuste = 0, linhaAtual = -1;
+const ESTADOS = {aguardando:'⏳ na fila de processamento', baixando:'⬇️ baixando…', separando:'✂️ separando o vocal… (pode demorar)', detectando:'🎼 detectando a escala…', pronto:'✅ pronto pra cantar', erro:'❌ deu erro'};
+
+async function api(rota, opcoes){
+  const r = await fetch(rota, opcoes);
+  const d = await r.json().catch(()=>({}));
+  if(!r.ok) throw new Error(d.erro || 'erro inesperado');
+  return d;
+}
+const post = (rota, corpo) => api(rota, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(corpo)});
+const esc = s => String(s||'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function entradaObrigatoria(){
+  const nome = $('nome').value.trim();
+  const codigo = $('codigo').value.trim().toUpperCase();
+  if(!nome){
+    alert('Coloque seu nome ali em cima pra pedir uma música 🙂');
+    $('nome').focus(); $('nome').scrollIntoView({behavior:'smooth', block:'center'});
+    return null;
+  }
+  if(!codigo){
+    alert('Digite o código da sessão (6 caracteres, ex.: ABC123) que está na tela do PC 🎟️');
+    $('codigo').focus(); $('codigo').scrollIntoView({behavior:'smooth', block:'center'});
+    return null;
+  }
+  localStorage.setItem('karaoke-nome', nome);
+  localStorage.setItem('karaoke-codigo', codigo);
+  return {quem: nome, codigo, dispositivo: dispositivoCache || '',
+          conta_token: contaToken || ''};
+}
+// código salvo / vindo do QR (?sessao=ABC123)
+$('codigo').value = new URLSearchParams(location.search).get('sessao') || localStorage.getItem('karaoke-codigo') || '';
+$('codigo').addEventListener('input', e => localStorage.setItem('karaoke-codigo', e.target.value.trim().toUpperCase()));
+
+// ---------- identidade: nome + aparelho, reconhecido ao voltar pelo mesmo celular
+let dispositivoCache = '', meuTipo = 'comum', entrando = false, ehHost = false;
+async function detectarDispositivo(){
+  try{ // Chrome Android expõe o modelo aqui (ex.: SM-S911B); iPhone não expõe
+    if(navigator.userAgentData && navigator.userAgentData.getHighEntropyValues){
+      const d = await navigator.userAgentData.getHighEntropyValues(['model','platform']);
+      if(d.model) return d.model;
+      if(d.platform) return d.platform;
+    }
+  }catch(e){}
+  const ua = navigator.userAgent || '';
+  const nav = /SamsungBrowser/.test(ua) ? 'Samsung Internet' : /Edg\//.test(ua) ? 'Edge'
+    : /Firefox/.test(ua) ? 'Firefox' : /Chrome/.test(ua) ? 'Chrome' : /Safari/.test(ua) ? 'Safari' : '';
+  const m = ua.match(/Android [^;]*;\s*([^;)]+)/);
+  if(m){ const modelo = m[1].replace(/\s+Build\/.*$/, '').trim();
+    if(modelo && modelo.toLowerCase() !== 'k') return modelo;
+    return 'Android' + (nav ? ' · ' + nav : ''); }
+  if(/iPhone/.test(ua)) return 'iPhone' + (nav ? ' · ' + nav : '');
+  if(/iPad/.test(ua)) return 'iPad' + (nav ? ' · ' + nav : '');
+  if(/Windows/.test(ua)) return 'PC Windows' + (nav ? ' · ' + nav : '');
+  if(/Macintosh|Mac OS/.test(ua)) return 'Mac' + (nav ? ' · ' + nav : '');
+  return nav || '';
+}
+detectarDispositivo().then(d => { dispositivoCache = d; entrarNaSessao(); });
+async function entrarNaSessao(){
+  const nome = $('nome').value.trim(), codigo = $('codigo').value.trim().toUpperCase();
+  if(!nome || !codigo || entrando) return;
+  entrando = true;
+  try{
+    const d = await post('/api/entrar', {quem: nome, codigo, token, dispositivo: dispositivoCache, conta_token: contaToken || ''});
+    meuTipo = d.usuario.tipo; atualizarFila();
+  }catch(e){ /* código ainda inválido/sem sessão: tenta de novo no próximo ciclo */ }
+  entrando = false;
+}
+setInterval(entrarNaSessao, 15000); // presença: host vê quem está na sessão agora
+let entrarTimer;
+['nome','codigo'].forEach(id => $(id).addEventListener('input', () => {
+  clearTimeout(entrarTimer); entrarTimer = setTimeout(entrarNaSessao, 600);
+}));
+// ---------- conta: usuário único + senha, favoritas guardadas no host
+let contaToken = '';
+let contaAtual = null;
+try{ contaToken = localStorage.getItem('karaoke-conta-token') || ''; }catch(e){}
+function ehFavorita(videoId){
+  return !!(contaAtual && (contaAtual.favoritas || []).some(f => f.video_id === videoId));
+}
+function mostrarConta(){
+  const logado = !!contaAtual;
+  $('conta-deslogado').style.display = logado ? 'none' : '';
+  $('conta-logado').style.display = logado ? '' : 'none';
+  $('cartao-favoritas').style.display = logado ? '' : 'none';
+  $('cartao-recordes').style.display = logado ? '' : 'none';
+  if(logado){
+    $('conta-nome').textContent = contaAtual.usuario;
+    $('nome').value = contaAtual.usuario;
+    localStorage.setItem('karaoke-nome', contaAtual.usuario);
+    mostrarFavoritas();
+    atualizarRecordes();
+    entrarNaSessao();
+  }
+}
+// ---------- recordes pessoais (estatística, não pontuação)
+async function atualizarRecordes(){
+  if(!contaAtual || !contaToken) return;
+  let r;
+  try{ r = (await api('/api/conta/recordes?conta_token=' + encodeURIComponent(contaToken))).recordes; }
+  catch{ return; }
+  const itens = [
+    ['🎟️', r.sessoes_criadas, 'sessões criadas (host)'],
+    ['👥', r.recorde_simultaneos, 'recorde de gente simultânea na sua sala' +
+      (r.recorde_simultaneos_sessao ? ' (“' + r.recorde_simultaneos_sessao + '”)' : '')],
+    ['🧑‍🤝‍🧑', r.visitantes_contas, 'contas diferentes já entraram nas suas salas'],
+    ['📱', r.visitantes_participantes, 'participantes diferentes já entraram nas suas salas'],
+    ['🎤', r.musicas_cantadas, 'músicas cantadas até o final por você (pular não conta)'],
+    ['🎶', r.musicas_tocadas_nas_salas, 'músicas cantadas até o final nas suas salas (pular não conta)'],
+    ['🌙', r.maior_sessao_musicas, 'maior sessão (músicas cantadas até o final numa noite sua)'],
+    ['📅', r.noites_jogadas, 'noites jogadas'],
+    ['🙋', r.musicas_pedidas, 'músicas pedidas por você'],
+    ['⭐', r.favoritas_salvas, 'favoritas salvas'],
+  ];
+  let html = '<div class="grade-recordes">' + itens.map(([icone, numero, rotulo]) =>
+    `<div class="recorde"><div class="numero">${icone} ${numero}</div><div class="rotulo">${esc(rotulo)}</div></div>`
+  ).join('') + '</div>';
+  if(r.musica_mais_pedida)
+    html += `<p style="margin:12px 0 0">🔁 Sua música mais pedida: <strong>${esc(r.musica_mais_pedida.titulo || 'sem título')}</strong> <span class="fraco">(${r.musica_mais_pedida.vezes}×)</span></p>`;
+  if(r.reconstruido_do_historico)
+    html += '<p class="aviso">Parte dos números foi reconstruída do histórico de pedidos (pedidas/cantadas/noites); sessões criadas, visitantes e simultâneos contam a partir de agora.</p>';
+  $('recordes').innerHTML = html;
+}
+setInterval(atualizarRecordes, 20000);
+function mostrarFavoritas(){
+  const caixa = $('favoritas');
+  const favs = (contaAtual && contaAtual.favoritas) || [];
+  if(!favs.length){
+    caixa.innerHTML = '<p class="fraco">Nenhuma favorita ainda. Toque na ⭐ numa música da busca ou da fila.</p>';
+    return;
+  }
+  caixa.innerHTML = '';
+  for(const f of favs){
+    const div = document.createElement('div'); div.className = 'item';
+    div.innerHTML = `<img src="${esc(f.thumb)}" alt=""><div class="info">
+        <div class="titulo">⭐ ${esc(f.titulo)}</div>
+        <div class="fraco">${esc(f.canal)}${f.duracao ? ' · ' + dur(f.duracao) : ''}</div></div>`;
+    const bAdd = document.createElement('button'); bAdd.textContent = 'Adicionar à fila';
+    bAdd.onclick = async () => {
+      const entrada = entradaObrigatoria(); if(!entrada) return;
+      bAdd.disabled = true; bAdd.textContent = 'Adicionando…';
+      try{
+        await post('/api/conta/favoritas/fila',
+                   {conta_token: contaToken, video_id: f.video_id,
+                    codigo: entrada.codigo, token, dispositivo: dispositivoCache || ''});
+        bAdd.textContent = 'Na fila ✓'; atualizarFila(); atualizarHistorico();
+      }catch(err){ alert(err.message); bAdd.disabled = false; bAdd.textContent = 'Adicionar à fila'; }
+    };
+    const bRem = document.createElement('button'); bRem.className = 'secundario';
+    bRem.textContent = '☆'; bRem.title = 'Tirar das favoritas';
+    bRem.onclick = () => alternarFavorita(f);
+    div.appendChild(bAdd); div.appendChild(bRem);
+    caixa.appendChild(div);
+  }
+}
+async function alternarFavorita(musica){
+  if(!contaAtual){
+    alert('Entre na sua conta (ou crie uma rapidinho) pra guardar favoritas ⭐');
+    $('cartao-conta').scrollIntoView({behavior:'smooth', block:'center'});
+    return;
+  }
+  try{
+    const rota = ehFavorita(musica.video_id)
+      ? '/api/conta/favoritas/remover' : '/api/conta/favoritas';
+    const d = await post(rota, {conta_token: contaToken, ...musica});
+    contaAtual = d.conta; mostrarConta(); atualizarFila();
+  }catch(err){ alert(err.message); }
+}
+function botaoFavorita(musica){
+  const b = document.createElement('button'); b.className = 'secundario';
+  b.textContent = ehFavorita(musica.video_id) ? '⭐' : '☆';
+  b.title = ehFavorita(musica.video_id) ? 'Tirar das favoritas' : 'Guardar nas favoritas';
+  b.onclick = () => alternarFavorita(musica);
+  return b;
+}
+async function contaAcao(rota){
+  const usuario = $('conta-usuario').value.trim();
+  const senha = $('conta-senha').value;
+  if(!usuario || !senha){ alert('Preencha usuário e senha 🙂'); return; }
+  try{
+    const d = await post(rota, {usuario, senha});
+    contaToken = d.conta_token; contaAtual = d.conta;
+    try{ localStorage.setItem('karaoke-conta-token', contaToken); }catch(e){}
+    $('conta-senha').value = '';
+    mostrarConta(); atualizarFila();
+  }catch(err){ alert(err.message); }
+}
+$('btn-conta-entrar').onclick = () => contaAcao('/api/conta/entrar');
+$('btn-conta-criar').onclick = () => contaAcao('/api/conta/criar');
+$('btn-conta-sair').onclick = async () => {
+  try{ await post('/api/conta/sair', {conta_token: contaToken}); }catch(e){}
+  contaToken = ''; contaAtual = null;
+  try{ localStorage.removeItem('karaoke-conta-token'); }catch(e){}
+  mostrarConta(); atualizarFila();
+};
+if(contaToken){
+  api('/api/conta?conta_token=' + encodeURIComponent(contaToken))
+    .then(d => { contaAtual = d.conta; mostrarConta(); })
+    .catch(() => { contaToken = ''; try{ localStorage.removeItem('karaoke-conta-token'); }catch(e){} });
+}
+const dur = s => s ? Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0') : '';
+
+fetch('/api/info').then(r=>r.json()).then(d=>{ $('endereco').textContent = d.url; }).catch(()=>{});
+let fecharEstado = null;
+async function atualizarSessao(){
+  try{
+    const d = await api('/api/sessao');
+    ehHost = !!d.eh_host;
+    $('painel-usuarios').style.display = d.eh_host ? '' : 'none';
+    $('form-sessao').style.display = d.eh_host ? '' : 'none';
+    for(const id of ['btn-pasta-menu','btn-pasta-lobby','btn-encerrar-menu','btn-encerrar-lobby'])
+      $(id).style.display = d.eh_host ? '' : 'none';
+    $('btn-criar-sessao').style.display = d.eh_host ? '' : 'none';
+    if(d.ativa){
+      $('sessao-nome').textContent = d.nome || 'Sessão da noite';
+      $('sessao-nome').style.display = 'block';
+      const lotacao = d.limite_pessoas ? ` · 👥 ${d.ocupacao}/${d.limite_pessoas}` : '';
+      const modo = d.modo_arquivos === 'temporario' ? ' · ⏳ arquivos temporários' : ' · 💾 arquivos fixos';
+      const dono = d.dono ? ` · host: ${d.dono}` : '';
+      if(d.eh_host){
+        $('sessao-estado').textContent = 'Sessão ativa' + dono + lotacao + modo +
+          (d.mostrar_codigo && d.mostrar_qr ? ' — a galera entra com o código ou escaneando o QR:'
+           : d.mostrar_qr ? ' — a galera entra escaneando o QR:' : ' — a galera entra com este código:');
+        $('sessao-codigo').textContent = d.codigo || '';
+        $('sessao-codigo').style.display = d.mostrar_codigo ? 'block' : 'none';
+        const qr = $('sessao-qr');
+        if(d.mostrar_qr){ qr.src = '/api/qr.png?t=' + Date.now(); qr.style.display = ''; }
+        else qr.style.display = 'none';
+        if(d.codigo && !$('codigo').value) $('codigo').value = d.codigo;
+        try{ fecharEstado = await api('/api/fechar/estado'); }catch(e){}
+      }else{
+        $('sessao-estado').textContent = 'Sessão ativa 🎟️' + dono + lotacao +
+          ' — digite o código da tela do PC ali em cima, junto com seu nome.';
+        $('sessao-codigo').style.display = 'none'; $('sessao-qr').style.display = 'none';
+      }
+    }else{
+      $('sessao-nome').style.display = 'none';
+      $('sessao-estado').textContent = 'Nenhuma sessão ainda. O host loga com a conta dele e clica em "Criar nova sessão" aqui no PC.';
+      $('sessao-codigo').style.display = 'none'; $('sessao-qr').style.display = 'none';
+    }
+  }catch{}
+}
+$('btn-criar-sessao').onclick = async () => {
+  if(!contaAtual){
+    alert('O host precisa logar com a conta dele para criar a sessão 👤');
+    $('cartao-conta').scrollIntoView({behavior:'smooth', block:'center'});
+    return;
+  }
+  const entrada = document.querySelector('input[name="nova-entrada"]:checked').value;
+  const modo = document.querySelector('input[name="novo-modo"]:checked').value;
+  const gb = $('nova-sessao-gb').value.trim();
+  try{
+    const d = await post('/api/sessao/criar', {
+      conta_token: contaToken,
+      nome: $('nova-sessao-nome').value.trim(),
+      entrada, modo_arquivos: modo,
+      limite_pessoas: $('nova-sessao-limite').value,
+      limite_gb: gb === '' ? null : Number(gb),
+    });
+    $('codigo').value = d.codigo;
+    localStorage.setItem('karaoke-codigo', d.codigo);
+    atualizarSessao(); atualizarHistorico(); entrarNaSessao(); atualizarUsuarios(); atualizarRecordes();
+  }catch(err){ alert(err.message); }
+};
+// ---------- pasta de músicas + encerrar a noite (só host)
+async function abrirPastaMusicas(){
+  try{
+    const d = await post('/api/pasta-musicas/abrir', {});
+    if(!d.aberto) alert('Pasta de músicas: ' + d.caminho);
+  }catch(err){ alert(err.message); }
+}
+$('btn-pasta-menu').onclick = abrirPastaMusicas;
+$('btn-pasta-lobby').onclick = abrirPastaMusicas;
+async function encerrarNoite(){
+  let estado;
+  try{ estado = await api('/api/fechar/estado'); }
+  catch(err){ alert(err.message); return; }
+  fecharEstado = estado;
+  if(estado.precisa_aviso){
+    const salvar = confirm(
+      'Você está saindo do jogo sem manter as músicas salvas neste dispositivo.\n\n' +
+      `Deseja salvar as ${estado.quantidade} música(s) tocadas hoje em:\n${estado.pasta_musicas}\n\n` +
+      'OK = salvar para sempre neste SSD · Cancelar = não salvar');
+    if(!salvar && !confirm('Apagar as músicas de hoje e fechar o jogo?')) return;
+    try{ await post('/api/fechar/decidir', {salvar, encerrar: true}); }
+    catch(err){ alert(err.message); return; }
+  }else{
+    if(!confirm('Encerrar a noite e fechar o jogo?')) return;
+    try{ await post('/api/fechar/decidir', {salvar: true, encerrar: true}); }
+    catch(err){ alert(err.message); return; }
+  }
+  fecharEstado = null;
+  document.body.innerHTML = '<main style="text-align:center;padding:60px 20px">' +
+    '<h1>🌙 Noite encerrada</h1><p>Até a próxima noite de karaokê! 🎤</p></main>';
+}
+$('btn-encerrar-menu').onclick = encerrarNoite;
+$('btn-encerrar-lobby').onclick = encerrarNoite;
+// X da janela / Alt+F4 no navegador: o navegador só permite o aviso padrão;
+// a decisão salvar/apagar é no botão Encerrar noite (ou no console/launcher)
+window.addEventListener('beforeunload', e => {
+  if(ehHost && fecharEstado && fecharEstado.precisa_aviso){
+    e.preventDefault();
+    e.returnValue = 'Você está saindo do jogo sem manter as músicas salvas neste dispositivo.';
+  }
+});
+setInterval(atualizarSessao, 5000); atualizarSessao();
+
+// ---------- busca + prévia
+$('form-busca').addEventListener('submit', async e => {
+  e.preventDefault();
+  const termo = $('busca').value.trim(); if(!termo) return;
+  $('btn-buscar').disabled = true; $('resultados').innerHTML = '<p class="fraco">Buscando…</p>';
+  try{
+    const {resultados} = await api('/api/buscar?q=' + encodeURIComponent(termo));
+    $('resultados').innerHTML = resultados.length ? '' : '<p class="fraco">Nada encontrado.</p>';
+    for(const r of resultados){
+      const div = document.createElement('div'); div.className = 'resultado';
+      div.innerHTML = `<img src="${esc(r.thumb)}" alt=""><div class="info">
+          <div class="titulo">${esc(r.titulo)}</div>
+          <div class="fraco">${esc(r.canal)} ${r.duracao ? '· ' + dur(r.duracao) : ''}</div></div>
+        <button class="secundario">▶ Prévia</button><button>Adicionar</button>`;
+      const [btnPrevia, btnAdd] = div.querySelectorAll('button');
+      div.appendChild(botaoFavorita(r));
+      btnPrevia.onclick = () => previa(r);
+      btnAdd.onclick = async () => {
+        const entrada = entradaObrigatoria(); if(!entrada) return;
+        btnAdd.disabled = true; btnAdd.textContent = 'Adicionando…';
+        try{
+          await post('/api/fila', {...r, ...entrada, token});
+          btnAdd.textContent = 'Na fila ✓'; atualizarFila(); atualizarHistorico();
+        }catch(err){ alert(err.message); btnAdd.disabled = false; btnAdd.textContent = 'Adicionar'; }
+      };
+      $('resultados').appendChild(div);
+    }
+  }catch(err){ $('resultados').innerHTML = '<p class="fraco">' + esc(err.message) + '</p>'; }
+  $('btn-buscar').disabled = false;
+});
+
+let previaTimer;
+function previa(r){
+  const inicio = r.duracao ? Math.max(0, Math.floor(r.duracao/2)) : 30;
+  const f = $('previa');
+  f.style.display = 'block';
+  f.src = `https://www.youtube.com/embed/${r.video_id}?autoplay=1&start=${inicio}`;
+  clearTimeout(previaTimer);
+  previaTimer = setTimeout(()=>{ f.src=''; f.style.display='none'; }, 8000);
+}
+
+// ---------- fila
+async function atualizarFila(){
+  try{ fila = (await api('/api/fila?token=' + encodeURIComponent(token))).fila; }catch{ return; }
+  const caixa = $('fila');
+  if(!fila.length){ caixa.innerHTML = '<p class="fraco">Ninguém pediu nada ainda. Seja o primeiro!</p>'; return; }
+  caixa.innerHTML = '';
+  fila.forEach((m, i) => {
+    const div = document.createElement('div'); div.className = 'item' + (m.a_seguir ? ' a-seguir' : '');
+    div.innerHTML = `<img src="${esc(m.thumb)}" alt=""><div class="info">
+        <div><span class="posicao">#${m.posicao || i+1}</span> ${m.tocando ? '<span class="selo">🎤 Tocando agora</span>' : ''} ${m.a_seguir ? '<span class="selo">▶ A seguir</span>' : ''}${m.minha ? ' <span class="fraco">(sua)</span>' : ''}</div>
+        <div class="titulo">${esc(m.titulo)}</div>
+        <div class="fraco">pedido por ${esc(m.quem)}${m.escala ? ' · escala: ' + esc(m.escala) : ''}${m.modo_separacao ? ' · ' + esc(m.modo_separacao) : ''}</div>
+        <div class="estado ${m.estado}">${ESTADOS[m.estado] || m.estado}${m.estado==='erro' && m.erro ? ' — ' + esc(m.erro) : ''}${m.arquivo_excluido ? ' · ⏳ arquivos temporários excluídos (baixa de novo ao cantar)' : m.arquivo_estado === 'temporario' ? ' · ⏳ temporária' : m.arquivo_estado === 'salvo' ? ' · 💾 salva' : m.arquivo_estado === 'fixo_pendente' ? ' · 💾 fixa (decide ao fechar)' : ''}</div></div>`;
+    div.appendChild(botaoFavorita(m));
+    if(m.estado === 'pronto' || (m.pode_preparar && m.estado === 'aguardando')){
+      const b = document.createElement('button'); b.textContent = '🎤 Cantar';
+      b.onclick = () => cantar(m, b); div.appendChild(b);
+    }
+    if(m.estado === 'erro'){
+      const b = document.createElement('button'); b.className='secundario'; b.textContent = 'Tentar de novo';
+      b.onclick = async () => { await post('/api/fila/tentar-de-novo', {id:m.id}); atualizarFila(); };
+      div.appendChild(b);
+    }
+    if(m.pode_apagar){
+      const b = document.createElement('button'); b.className='perigo';
+      b.textContent = m.minha ? 'Apagar' : 'Remover';
+      b.onclick = async () => {
+        try{ await post('/api/fila/apagar', {id:m.id, token}); atualizarFila(); }
+        catch(err){ alert(err.message); }
+      };
+      div.appendChild(b);
+    }
+    caixa.appendChild(div);
+  });
+  // mantém o palco em dia se a música atual ganhou letra/arte
+  if(atual){
+    const nova = fila.find(m => m.id === atual.id);
+    if(nova && (nova.letra !== atual.letra || nova.arte !== atual.arte)){ atual = nova; montarLetra(); montarArte(); }
+  }
+}
+setInterval(atualizarFila, 2500); atualizarFila();
+
+// ---------- histórico
+const ESTADOS_HIST = {processando:'⏳ processando', pronta:'✅ ficou pronta', cantada:'🎤 cantada até o final', pulada:'⏭️ pulada', apagada:'🗑️ apagada', erro:'❌ deu erro'};
+const quando = ts => ts ? new Date(ts*1000).toLocaleString('pt-BR', {day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}) : '';
+async function atualizarHistorico(){
+  let itens;
+  try{ itens = (await api('/api/historico?q=' + encodeURIComponent($('busca-historico').value.trim()))).historico; }
+  catch{ return; }
+  const caixa = $('historico');
+  if(!itens.length){ caixa.innerHTML = '<p class="fraco">Nada por aqui com esse filtro.</p>'; return; }
+  caixa.innerHTML = '';
+  let sessaoAtual = undefined;
+  for(const e of itens){
+    if(e.sessao !== sessaoAtual){
+      sessaoAtual = e.sessao;
+      const h = document.createElement('p');
+      h.innerHTML = '<strong>🎟️ Sessão ' + esc(sessaoAtual || 'sem código') + '</strong> <span class="fraco">· ' + quando(e.pedido_em) + '</span>';
+      caixa.appendChild(h);
+    }
+    const div = document.createElement('div'); div.className = 'item';
+    div.innerHTML = `<img src="${esc(e.thumb)}" alt=""><div class="info">
+        <div class="titulo">${esc(e.titulo)}</div>
+        <div class="fraco">pedido por ${esc(e.quem)} · ${quando(e.pedido_em)}${e.canal ? ' · ' + esc(e.canal) : ''}</div>
+        <div class="fraco">${ESTADOS_HIST[e.estado_final] || esc(e.estado_final)}${e.tocada_em ? ' · 🎤 tocada em ' + quando(e.tocada_em) : ' · ainda não tocada'}</div></div>`;
+    const b = document.createElement('button'); b.className = 'secundario'; b.textContent = 'Adicionar de novo';
+    b.onclick = async () => {
+      const entrada = entradaObrigatoria(); if(!entrada) return;
+      b.disabled = true;
+      try{ await post('/api/historico/readicionar', {id: e.id, ...entrada, token}); atualizarFila(); atualizarHistorico(); }
+      catch(err){ alert(err.message); }
+      b.disabled = false;
+    };
+    div.appendChild(b);
+    caixa.appendChild(div);
+  }
+}
+let histTimer;
+$('busca-historico').addEventListener('input', () => { clearTimeout(histTimer); histTimer = setTimeout(atualizarHistorico, 300); });
+$('btn-limpar-historico').onclick = async () => {
+  if(!confirm('Limpar todo o histórico de músicas pedidas?')) return;
+  try{ await post('/api/historico/limpar', {}); atualizarHistorico(); }
+  catch(err){ alert(err.message); }
+};
+setInterval(atualizarHistorico, 5000); atualizarHistorico();
+
+// ---------- painel do host: quem está na sessão + tipo de usuário
+async function atualizarUsuarios(){
+  if($('painel-usuarios').style.display === 'none') return;
+  let usuarios;
+  try{ usuarios = (await api('/api/usuarios')).usuarios; }catch{ return; }
+  const caixa = $('usuarios');
+  if(!usuarios.length){ caixa.innerHTML = '<p class="fraco">Ninguém entrou ainda. A galera aparece aqui ao entrar com código + nome.</p>'; return; }
+  caixa.innerHTML = '';
+  for(const u of usuarios){
+    const div = document.createElement('div'); div.className = 'usuario';
+    div.innerHTML = `<span class="ponto${u.online ? '' : ' fora'}" title="${u.online ? 'na sessão agora' : 'saiu / sem sinal'}"></span>
+      <div class="info"><div class="apelido">${esc(u.nome)}</div>
+      <div class="dispositivo">${esc(u.dispositivo_rotulo)}${u.conta ? ' · 👤 conta ' + esc(u.conta) : ''}${u.online ? '' : ' · sem sinal agora'}</div></div>
+      <span class="selo">${u.tipo === 'moderador' ? '🛡️ moderador' : 'comum'}</span>`;
+    const b = document.createElement('button'); b.className = 'secundario';
+    b.textContent = u.tipo === 'moderador' ? 'Tornar comum' : 'Tornar moderador';
+    b.onclick = async () => {
+      b.disabled = true;
+      try{
+        await post('/api/usuarios/tipo', {id: u.id, tipo: u.tipo === 'moderador' ? 'comum' : 'moderador'});
+        atualizarUsuarios(); atualizarFila();
+      }catch(err){ alert(err.message); b.disabled = false; }
+    };
+    div.appendChild(b);
+    caixa.appendChild(div);
+  }
+}
+setInterval(atualizarUsuarios, 4000); atualizarUsuarios();
+
+// ---------- palco
+const audios = {inst: $('audio-inst'), vocal: $('audio-vocal'), backing: $('audio-backing')};
+async function cantar(m, botao){
+  if(m.estado === 'pronto'){ carregar(m); return; }
+  botao.disabled = true; botao.textContent = '⏳ Baixando…';
+  try{
+    await post('/api/fila/preparar', {id: m.id, token});
+    for(let i = 0; i < 240; i++){
+      await new Promise(r => setTimeout(r, 2500));
+      await atualizarFila();
+      const nova = fila.find(x => x.id === m.id);
+      if(!nova) break;
+      if(nova.estado === 'pronto'){ carregar(nova, true); return; }
+      if(nova.estado === 'erro'){ alert('Deu erro ao baixar: ' + (nova.erro || '')); break; }
+      botao.textContent = '⏳ ' + (ESTADOS[nova.estado] || nova.estado);
+    }
+  }catch(err){ alert(err.message); }
+  botao.disabled = false; botao.textContent = '🎤 Cantar';
+}
+function carregar(m, tocarAgora){
+  atual = m; ajuste = 0; $('sync-valor').textContent = '0,0s'; linhaAtual = -1;
+  audios.inst.src = `/media/${m.id}/instrumental.wav`;
+  audios.vocal.src = `/media/${m.id}/vocal.wav`;
+  audios.backing.src = `/media/${m.id}/backing.wav`;
+  audios.backing.onerror = () => { audios.backing.removeAttribute('src'); };
+  aplicarVolumes(); montarLetra(); montarArte();
+  $('agora').textContent = m.titulo + (m.escala ? ' · ' + m.escala : '');
+  $('btn-tocar').textContent = '▶ Cantar';
+  post('/api/historico/tocada', {id: m.id}).then(() => { atualizarHistorico(); atualizarRecordes(); }).catch(()=>{});
+  post('/api/palco/tocando', {id: m.id, token}).then(atualizarPalco).catch(()=>{});
+  if(tocarAgora) setTimeout(() => { if(audios.inst.paused) $('btn-tocar').click(); }, 300);
+}
+function montarArte(){ $('arte').style.backgroundImage = atual && atual.arte ? `url("${atual.arte}")` : ''; }
+function montarLetra(){
+  linhas = [];
+  if(atual && atual.letra){
+    for(const linha of atual.letra.split('\n')){
+      const m = linha.match(/\[(\d+):(\d+(?:\.\d+)?)\]\s*(.*)/);
+      if(m) linhas.push({tempo: (+m[1])*60 + (+m[2]), texto: m[3] || '♪'});
+    }
+    linhas.sort((a,b)=>a.tempo-b.tempo);
+  }
+  const caixa = $('letra'); caixa.innerHTML = '';
+  if(!linhas.length){
+    caixa.innerHTML = '<p class="atual">' + (atual ? 'Sem letra sincronizada ainda — use “Trocar letra”.' : 'Escolha uma música pronta na fila 🎤') + '</p>';
+    return;
+  }
+  linhas.forEach((l, i) => {
+    const p = document.createElement('p'); p.textContent = l.texto;
+    p.style.fontSize = $('tam-letra').value + 'px';
+    p.title = 'Clique se esta linha está sendo cantada agora';
+    p.onclick = () => { ajuste = audios.inst.currentTime - l.tempo; mostrarAjuste(); };
+    caixa.appendChild(p);
+  });
+}
+function mostrarAjuste(){ $('sync-valor').textContent = ajuste.toFixed(1).replace('.',',') + 's'; }
+$('sync-mais').onclick = () => { ajuste += 0.5; mostrarAjuste(); };
+$('sync-menos').onclick = () => { ajuste -= 0.5; mostrarAjuste(); };
+
+function aplicarVolumes(){
+  audios.inst.volume = $('vol-inst').value/100;
+  audios.vocal.volume = $('vol-vocal').value/100;
+  audios.backing.volume = $('vol-backing').value/100;
+}
+['vol-inst','vol-vocal','vol-backing'].forEach(id => $(id).addEventListener('input', aplicarVolumes));
+$('tam-letra').addEventListener('input', e => document.querySelectorAll('#letra p').forEach(p => p.style.fontSize = e.target.value + 'px'));
+$('contraste').addEventListener('input', e => $('veu').style.opacity = e.target.value/100);
+
+function sincronizarAudios(){
+  const t = audios.inst.currentTime;
+  for(const a of [audios.vocal, audios.backing])
+    if(a.src && Math.abs(a.currentTime - t) > 0.25) a.currentTime = t;
+}
+$('btn-tocar').onclick = () => {
+  if(!atual){ alert('Escolha uma música pronta na fila primeiro.'); return; }
+  if(audios.inst.paused){
+    sincronizarAudios();
+    audios.inst.play(); if(audios.vocal.src) audios.vocal.play(); if(audios.backing.src) audios.backing.play().catch(()=>{});
+    $('btn-tocar').textContent = '⏸ Pausar';
+  }else{
+    Object.values(audios).forEach(a => a.pause());
+    $('btn-tocar').textContent = '▶ Cantar';
+  }
+};
+$('btn-parar').onclick = () => {
+  Object.values(audios).forEach(a => { a.pause(); a.currentTime = 0; });
+  $('btn-tocar').textContent = '▶ Cantar'; linhaAtual = -1; destacar();
+};
+audios.inst.addEventListener('ended', () => {
+  $('btn-tocar').textContent = '▶ Cantar';
+  // Fim natural da reprodução: só agora conta nos recordes (cantada, tocadas nas salas e maior sessão)
+  // de quem pediu. Pular (voto ou skip forçado) nunca passa por aqui.
+  if(atual) post('/api/historico/cantada', {id: atual.id, token})
+    .then(() => { atualizarHistorico(); atualizarRecordes(); }).catch(()=>{});
+});
+
+function destacar(){
+  const ps = $('letra').querySelectorAll('p');
+  ps.forEach((p,i)=>{ p.className = i===linhaAtual ? 'atual' : (i<linhaAtual ? 'passou' : ''); });
+  if(ps[linhaAtual]) ps[linhaAtual].scrollIntoView({block:'center', behavior:'smooth'});
+}
+setInterval(() => {
+  if(!atual || audios.inst.paused) return;
+  sincronizarAudios();
+  const t = audios.inst.currentTime - ajuste;
+  let i = -1;
+  for(let k=0;k<linhas.length;k++){ if(linhas[k].tempo <= t) i = k; else break; }
+  if(i !== linhaAtual){ linhaAtual = i; destacar(); }
+}, 200);
+
+// tela cheia + esconder controles
+let esconderTimer;
+$('btn-tela').onclick = () => {
+  const palco = $('palco');
+  if(document.fullscreenElement) document.exitFullscreen();
+  else palco.requestFullscreen && palco.requestFullscreen();
+};
+document.addEventListener('fullscreenchange', () => $('palco').classList.toggle('tela-cheia', !!document.fullscreenElement));
+$('palco').addEventListener('mousemove', () => {
+  $('palco').classList.remove('esconder');
+  clearTimeout(esconderTimer);
+  if(document.fullscreenElement) esconderTimer = setTimeout(()=>$('palco').classList.add('esconder'), 3500);
+});
+
+// ---------- voto para pular / pular à força
+async function atualizarPalco(){
+  let d;
+  try{ d = await api('/api/palco?token=' + encodeURIComponent(token)); }catch{ return; }
+  const tocando = !!d.tocando_id;
+  $('btn-votar-pular').style.display = tocando ? '' : 'none';
+  $('btn-votar-pular').textContent = d.meu_voto
+    ? `⏭️ Você votou para pular (${d.votos}/${d.maioria})`
+    : `⏭️ Votar para pular (${d.votos}/${d.maioria} · ${d.presentes} presentes)`;
+  $('btn-votar-pular').disabled = d.meu_voto;
+  $('btn-pular').style.display = (tocando && d.pode_forcar) ? '' : 'none';
+  // palco do host/moderador segue o pulo: carrega a próxima e já toca
+  if((ehHost || meuTipo === 'moderador') && atual && d.tocando_id !== atual.id){
+    const proxima = fila.find(m => m.id === d.tocando_id);
+    if(proxima && proxima.estado === 'pronto') carregar(proxima, true);
+    else if(!d.tocando_id){ Object.values(audios).forEach(a => a.pause()); $('btn-tocar').textContent = '▶ Cantar'; }
+  }
+}
+$('btn-votar-pular').onclick = async () => {
+  const entrada = entradaObrigatoria(); if(!entrada) return;
+  try{
+    const d = await post('/api/palco/votar-pular', {...entrada, token});
+    if(d.pulou) alert('Maioria votou: pulando para a próxima ⏭️');
+    atualizarPalco(); atualizarFila();
+  }catch(err){ alert(err.message); }
+};
+$('btn-pular').onclick = async () => {
+  try{ await post('/api/palco/pular', {token}); atualizarPalco(); atualizarFila(); }
+  catch(err){ alert(err.message); }
+};
+setInterval(atualizarPalco, 2000); atualizarPalco();
+
+// ---------- trocar letra / fundo
+function abrirDialogo(html){ $('dialogo-conteudo').innerHTML = html; $('dialogo').showModal(); }
+$('btn-letra').onclick = async () => {
+  if(!atual){ alert('Carregue uma música primeiro.'); return; }
+  abrirDialogo('<h3>Buscar letra sincronizada</h3><div class="linha"><input id="d-artista" placeholder="Artista"><input id="d-musica" placeholder="Música"><button id="d-buscar">Buscar</button></div><div id="d-resultados"></div>');
+  const partes = atual.titulo.split(' - ');
+  if(partes.length > 1){ $('d-artista').value = partes[0]; $('d-musica').value = partes.slice(1).join(' - '); }
+  else $('d-musica').value = atual.titulo;
+  $('d-buscar').onclick = async () => {
+    $('d-resultados').innerHTML = '<p class="fraco">Buscando no LRCLib…</p>';
+    const {candidatos} = await api(`/api/letra?artista=${encodeURIComponent($('d-artista').value)}&musica=${encodeURIComponent($('d-musica').value)}`);
+    $('d-resultados').innerHTML = candidatos.length ? '' : '<p class="fraco">Nenhuma letra sincronizada encontrada.</p>';
+    for(const c of candidatos){
+      const div = document.createElement('div'); div.className = 'resultado';
+      div.innerHTML = `<div class="info"><div class="titulo">${esc(c.artista)} — ${esc(c.musica)}</div><div class="fraco">${esc(c.album||'')}</div></div><button>Usar esta</button>`;
+      div.querySelector('button').onclick = async () => {
+        await post('/api/fila/atualizar', {id: atual.id, letra: c.sincronizada, letra_info: c.artista + ' — ' + c.musica});
+        atual.letra = c.sincronizada; montarLetra(); $('dialogo').close(); atualizarFila();
+      };
+      $('d-resultados').appendChild(div);
+    }
+  };
+};
+$('btn-arte').onclick = async () => {
+  if(!atual){ alert('Carregue uma música primeiro.'); return; }
+  abrirDialogo('<h3>Arte de fundo</h3><div class="linha"><input id="d-termo" placeholder="Artista e álbum…"><button id="d-buscar">Buscar</button></div><div id="d-resultados" class="grade-arte" style="margin-top:12px"></div>');
+  $('d-termo').value = atual.titulo;
+  $('d-buscar').onclick = async () => {
+    $('d-resultados').innerHTML = '<p class="fraco">Buscando no iTunes…</p>';
+    const {resultados} = await api('/api/arte?q=' + encodeURIComponent($('d-termo').value));
+    $('d-resultados').innerHTML = resultados.length ? '' : '<p class="fraco">Nada encontrado.</p>';
+    for(const r of resultados){
+      const img = document.createElement('img');
+      img.src = r.arte_pequena; img.title = (r.artista||'') + ' — ' + (r.album||'');
+      img.onclick = async () => {
+        await post('/api/fila/atualizar', {id: atual.id, arte: r.arte});
+        atual.arte = r.arte; montarArte(); $('dialogo').close(); atualizarFila();
+      };
+      $('d-resultados').appendChild(img);
+    }
+  };
+};
+</script>
+</body>
+</html>
