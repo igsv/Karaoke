@@ -18,12 +18,12 @@ BEGIN
         BEGIN
             VALUE "CompanyName", "Igor Gabriel de Souza Vieira"
             VALUE "FileDescription", "Karaokê da Galera"
-            VALUE "FileVersion", "1.2.1"
+            VALUE "FileVersion", "1.2.1.1"
             VALUE "InternalName", "KaraokeDaGalera"
             VALUE "LegalCopyright", "© 2026 Igor Gabriel de Souza Vieira"
             VALUE "OriginalFilename", "Karaokê da Galera.exe"
             VALUE "ProductName", "Karaokê da Galera"
-            VALUE "ProductVersion", "1.2.1"
+            VALUE "ProductVersion", "1.2.1.1"
         END
     END
     BLOCK "VarFileInfo"

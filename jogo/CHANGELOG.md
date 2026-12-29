@@ -5,7 +5,7 @@ Registro de tudo que foi feito em cada versão, para podermos voltar
 2026-12-24): **X** = versão definitiva do jogo (estamos na **1**),
 **Y** = patch oficial/build publicado (agora **2**), **Z** = número
 interno de trabalho (agora **1**). Versão
-publicada: **1.2.1** (2026-12-29). Registros
+publicada: **1.2.1.1** (2026-12-29). Registros
 anteriores (1.1.0/1.2.0/1.3.0 etc.) são do esquema antigo, mantidos
 como histórico.
 
@@ -15,6 +15,23 @@ Como fazer rollback:
 - Versão local: usar o zip da versão anterior
   (`karaoke-local-X.Y.Z.zip`); os dados da noite ficam em `data/`
   (fila e histórico) e não são apagados ao trocar de versão.
+
+## 1.2.1.1 — publicado 2026-12-29 (correção do nome do .exe)
+
+- O executável agora vem como **`Karaokê da Galera.exe`** (com acento e
+  espaços) na pasta do jogo, na pasta mãe, no atalho e no pacote
+  completo; a migração apaga um `Karaoke-da-Galera.exe` antigo da pasta
+  mãe. No asset da Release o nome de transporte continua ASCII
+  (`Karaoke-da-Galera.exe`) porque o GitHub sanitiza espaço/acento em
+  nome de asset e o launcher antigo monta a URL de download sem
+  quoting — o arquivo instalado é renomeado pelo manifesto
+  (`caminho: Karaokê da Galera.exe`). Quem já tem o launcher recebe
+  pela atualização, sem baixar o pacote de novo; `data/` não é tocado.
+- Correção urgente: o `.exe` procura o Python embutido e o
+  `launcher.py` na própria pasta **e na pasta mãe** — abrir o `.exe`
+  de dentro de `jogo/` (onde a atualização pelo launcher antigo o
+  coloca) não dá mais "Faltou o Python embutido", sem baixar nada.
+- Rollback: Release v1.2.1 no GitHub / backup do launcher.
 
 ## 1.2.1 — publicado 2026-12-29 (.exe sem console/cmd)
 

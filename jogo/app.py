@@ -53,9 +53,9 @@ CONTAS_FILE = DATA / "contas.json"
 RECORDES_FILE = DATA / "recordes.json"
 PALCO_FILE = DATA / "palco.json"
 PORT_PADRAO = 8765
-VERSAO = "1.2.1"  # X.Y.Z do Igor: X = versão definitiva do jogo (1),
+VERSAO = "1.2.1.1"  # X.Y.Z do Igor: X = versão definitiva do jogo (1),
 # Y = patch oficial/build publicado (0 — tudo que publicar agora é 1.0),
-# Z = número interno de trabalho (0 após publicar). Versão publicada: 1.2.1 (2026-12-29, .exe sem console/cmd).
+# Z = número interno de trabalho (0 após publicar). Versão publicada: 1.2.1.1 (2026-12-29, correção do nome do .exe).
 
 # pacote portable: ffmpeg embutido (pasta ffmpeg/) entra no PATH sozinho
 _ffmpeg_local = ROOT / "ffmpeg"
@@ -121,7 +121,8 @@ def instalar_exe_na_pasta_mae(raiz=None, forcar=False):
     if not ((mae / "launcher.py").exists()
             and (mae / "python" / "pythonw.exe").exists()):
         return resultado
-    cargas = [("Karaoke-da-Galera.exe", "Karaokê da Galera.exe"),
+    cargas = [("Karaokê da Galera.exe", "Karaokê da Galera.exe"),
+              ("Karaoke-da-Galera.exe", "Karaokê da Galera.exe"),
               ("launcher.py", "launcher.py"),
               ("karaoke.ico", "karaoke.ico")]
     try:
@@ -139,6 +140,9 @@ def instalar_exe_na_pasta_mae(raiz=None, forcar=False):
         if exe.exists():
             if os.name == "nt":
                 resultado["atalho"] = _criar_atalho_windows(exe, mae)
+            antigo = mae / "Karaoke-da-Galera.exe"
+            if antigo.exists() and antigo != exe:
+                antigo.unlink()
             bat = mae / "iniciar-launcher.bat"
             if bat.exists():
                 bat.unlink()

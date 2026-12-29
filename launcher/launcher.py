@@ -50,6 +50,7 @@ import sys
 import tempfile
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 import webbrowser
 import zipfile
@@ -223,7 +224,7 @@ class Fonte:
             # Assets de release do GitHub são arquivos soltos (sem pastas):
             # o nome do asset achata o caminho (static/index.html -> static__index.html).
             asset = item.get("asset") or item["caminho"].replace("/", "__")
-            url = f"{self._base_http()}/{asset}"
+            url = f"{self._base_http()}/{urllib.parse.quote(asset)}"
         else:  # http
             url = f"{self._base_http()}/arquivos/{item['caminho']}"
         with urllib.request.urlopen(url, timeout=120) as r, open(destino, "wb") as f:

@@ -114,12 +114,27 @@ int WINAPI WinMain(HINSTANCE instancia, HINSTANCE anterior,
     while (i > 0 && pasta[i] != L'\\' && pasta[i] != L'/') i--;
     pasta[i] = 0; /* pasta do .exe, sem a barra final */
 
-    juntar(pythonw, pasta, L"\\python\\pythonw.exe");
-    if (!existe(pythonw)) {
+    /* O .exe pode estar na raiz da instalação (python\\ ao lado) ou
+     * dentro de jogo\\ (atualização pelo launcher antigo: python\\ fica
+     * na pasta mãe). Procura nos dois lugares, sem mandar baixar de novo. */
+    static wchar_t raiz[MAX_PATH_W];
+    static wchar_t launcher[MAX_PATH_W];
+    copiar(raiz, pasta);
+    juntar(pythonw, raiz, L"\\python\\pythonw.exe");
+    juntar(launcher, raiz, L"\\launcher.py");
+    if (!existe(pythonw) || !existe(launcher)) {
+        copiar(raiz, pasta);
+        int j = tamanho(raiz) - 1;
+        while (j > 0 && raiz[j] != L'\\' && raiz[j] != L'/') j--;
+        raiz[j] = 0; /* pasta mãe */
+        juntar(pythonw, raiz, L"\\python\\pythonw.exe");
+        juntar(launcher, raiz, L"\\launcher.py");
+    }
+    if (!existe(pythonw) || !existe(launcher)) {
         MessageBoxW(0,
             L"Faltou o Python embutido (python\\pythonw.exe).\n\n"
-            L"Extraia o pacote completo de novo, sem apagar nenhuma pasta, "
-            L"e abra o Karaokê da Galera.exe da pasta extraída.",
+            L"Abra o Karaokê da Galera.exe que fica junto da pasta python\\, "
+            L"sem apagar nenhuma pasta.",
             L"Karaokê da Galera", MB_OK | MB_ICONERROR);
         ExitProcess(1);
     }
@@ -129,8 +144,8 @@ int WINAPI WinMain(HINSTANCE instancia, HINSTANCE anterior,
     *p++ = L'"';
     copiar(p, pythonw); p += tamanho(p);
     *p++ = L'"'; *p++ = L' '; *p++ = L'"';
-    copiar(p, pasta); p += tamanho(p);
-    copiar(p, L"\\launcher.py\""); p += tamanho(p);
+    copiar(p, launcher); p += tamanho(p);
+    *p++ = L'"';
     const wchar_t *args = argumentos();
     if (*args) {
         *p++ = L' ';
@@ -144,7 +159,7 @@ int WINAPI WinMain(HINSTANCE instancia, HINSTANCE anterior,
     si.cb = sizeof(si);
 
     if (!CreateProcessW(pythonw, comando, 0, 0, FALSE, CREATE_NO_WINDOW,
-                        0, pasta, &si, &pi)) {
+                        0, raiz, &si, &pi)) {
         MessageBoxW(0,
             L"Não consegui abrir o Karaokê da Galera.\n\n"
             L"Confira se a pasta foi extraída por completo e tente de novo.",

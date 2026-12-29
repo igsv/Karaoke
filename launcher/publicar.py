@@ -49,6 +49,10 @@ from launcher import sha256_arquivo
 
 IGNORAR = {"data", ".venv", "__pycache__", ".launcher", ".git"}
 BINARIOS = {"python", "ffmpeg"}
+# GitHub sanitiza nome de asset (espaço/acento viram ponto) e o launcher
+# antigo monta a URL sem quoting: o nome de transporte do .exe é ASCII,
+# mas o caminho instalado é o nome certo, com acento e espaços.
+ASSET_TRANSPORTE = {"Karaokê da Galera.exe": "Karaoke-da-Galera.exe"}
 
 
 def versao_do_app(origem: Path) -> str:
@@ -109,7 +113,7 @@ def publicar(origem: Path, destino: Path, versao: str, notas: str,
             "caminho": rel.as_posix(),
             "tamanho": destino_arquivo.stat().st_size,
             "sha256": sha256_arquivo(destino_arquivo),
-            "asset": rel.as_posix().replace("/", "__"),
+            "asset": ASSET_TRANSPORTE.get(rel.as_posix(), rel.as_posix().replace("/", "__")),
         })
 
     if tem_vendor:
