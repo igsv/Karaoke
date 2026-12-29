@@ -36,6 +36,9 @@ Como fazer rollback:
   do `app.py` via `/api/info` (estava v1.2.0/v1.0.5 hardcoded);
   exe/changelog/manifest sincronizados, `testar_versao.py` falha
   se divergir.
+- Launcher: "Como jogar?" com fundo próprio sempre visível
+  (antes só no hover), interrogação como texto; botão Atualizar
+  desabilitado como "Jogo atualizado" e só libera com atualização.
 - Rollback: Release v1.2.1.3; `data/` intacto.
 
 ## 1.2.1.3 — publicado 2026-12-29 (aviso ao fechar)

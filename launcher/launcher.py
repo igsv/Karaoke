@@ -678,10 +678,10 @@ def interface_grafica(launcher: Launcher):
                         font=("Segoe UI", tamanho, "bold" if negrito else "normal"),
                         **kw)
 
-    def botao(pai, texto, comando, principal=False, dourado=False):
+    def botao(pai, texto, comando, principal=False, dourado=False, fundo_proprio=None):
         # Atualizar é dourado com texto escuro: azul com texto apagado
         # (estado disabled) ficava ilegível.
-        fundo = "#f2b705" if dourado else (DESTAQUE if principal else CARTAO)
+        fundo = fundo_proprio or ("#f2b705" if dourado else (DESTAQUE if principal else CARTAO))
         frente = "#1a1400" if dourado else ("white" if principal else TEXTO)
         b = tk.Button(pai, text=texto, command=comando, relief="flat",
                       cursor="hand2", font=("Segoe UI", 12, "bold"),
@@ -713,16 +713,16 @@ def interface_grafica(launcher: Launcher):
 
     linha_acoes = tk.Frame(corpo, bg=CARTAO)
     linha_acoes.pack(fill="x", pady=(0, 12))
-    btn_atualizar = botao(linha_acoes, "Atualizar", lambda: atualizar(),
-                          dourado=True)
+    btn_atualizar = botao(linha_acoes, "Jogo atualizado",
+                          lambda: atualizar(), dourado=True)
     btn_atualizar.config(state="disabled")
     btn_atualizar.pack(side="left", fill="x", expand=True, padx=(0, 8))
     btn_jogar = botao(linha_acoes, "▶ Jogar", lambda: jogar(),
                       principal=True)
     btn_jogar.pack(side="left", fill="x", expand=True, padx=(0, 8))
-    botao(linha_acoes, "❓ Como jogar",
+    botao(linha_acoes, "Como jogar?",
           lambda: threading.Thread(target=launcher.abrir_como_jogar,
-                                   daemon=True).start()).pack(
+                                   daemon=True).start(), fundo_proprio="#24365e").pack(
         side="left", fill="x", expand=True)
 
     rotulo_status = rotulo(corpo, "", 11, wraplength=760, justify="left")
@@ -791,7 +791,7 @@ def interface_grafica(launcher: Launcher):
         mostrar_versoes(manifesto["versao"], manifesto)
         mostrar_notas(manifesto)
         if tem:
-            btn_atualizar.config(state="normal")
+            btn_atualizar.config(state="normal", text="Atualizar")
             rotulo_status.config(
                 text="Seu jogo está desatualizado. Deseja atualizar?")
             if messagebox.askyesno(
@@ -800,6 +800,7 @@ def interface_grafica(launcher: Launcher):
                           "Deseja atualizar agora?"):
                 atualizar()
         else:
+            btn_atualizar.config(state="disabled", text="Jogo atualizado")
             rotulo_status.config(text="Você já está na versão mais nova. Bora cantar!")
 
 
@@ -831,6 +832,7 @@ def interface_grafica(launcher: Launcher):
                     janela.after(0, reiniciar_launcher)
                     return
                 janela.after(0, lambda: (mostrar_versoes(estado["manifesto"]["versao"], estado["manifesto"]),
+                                         btn_atualizar.config(state="disabled", text="Jogo atualizado"),
                                          rotulo_status.config(text="Atualizado! Bora cantar 🎤")))
             except Exception as e:
                 janela.after(0, lambda: rotulo_status.config(
