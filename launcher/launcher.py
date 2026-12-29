@@ -396,11 +396,15 @@ class Launcher:
                                    stdout=log, stderr=log, **SEM_CONSOLE)
 
     def abrir_como_jogar(self):
-        """Atalho para o guia "Como jogar" da página do jogo (com imagens)."""
+        """Guia "Como jogar" na janela do aplicativo (sem navegador)."""
         self.garantir_servidor()
         url = self._url_servidor() + "/#como-jogar"
-        self.log(f"Abrindo o guia Como jogar: {url}")
-        webbrowser.open(url)
+        self.log("Abrindo o guia Como jogar na janela do aplicativo…")
+        app = self.jogo / "app.py"
+        with self._log_jogo() as log:
+            subprocess.Popen([self._python(), str(app), "--janela", url],
+                             cwd=self.jogo, stdout=log, stderr=log,
+                             **SEM_CONSOLE)
         return url
 
     # conta (mora no host; o launcher só guarda o token da sessão) ----------

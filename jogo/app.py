@@ -39,9 +39,11 @@ DATA = ROOT / "data"
 MEDIA = DATA / "media"  # legado (antes da biblioteca em Documentos); só migração
 
 # pacote portable: dependências puras embutidas (ex.: segno do QR code)
-_site_embutido = ROOT / "python" / "Lib" / "site-packages"
-if _site_embutido.is_dir() and str(_site_embutido) not in sys.path:
-    sys.path.append(str(_site_embutido))
+for _pasta_deps in (ROOT / "vendor_app",
+                    ROOT / "python" / "Lib" / "site-packages",
+                    ROOT.parent / "python" / "Lib" / "site-packages"):
+    if _pasta_deps.is_dir() and str(_pasta_deps) not in sys.path:
+        sys.path.insert(0, str(_pasta_deps))
 QUEUE_FILE = DATA / "fila.json"
 HISTORY_FILE = DATA / "historico.json"
 SESSION_FILE = DATA / "sessao.json"
@@ -3534,12 +3536,75 @@ def aviso_ao_fechar_no_console():
           else "Músicas de hoje apagadas. Até a próxima noite!")
 
 
+
+def abrir_janela_app(url):
+    """Janela de aplicativo própria (pywebview/WebView2), sem navegador
+    externo e sem console. O servidor local continua por trás para os
+    convidados no Wi-Fi. Fallback só se a janela falhar: Edge/Chrome em
+    modo app (--app, janela sem abas/barra) e, em último caso, navegador,
+    sempre registrando o motivo em data/janela.log."""
+    def registrar(msg):
+        try:
+            DATA.mkdir(exist_ok=True)
+            with open(DATA / "janela.log", "a", encoding="utf-8") as f:
+                f.write(msg + "\n")
+        except OSError:
+            pass
+    try:
+        import webview
+        icone = ROOT.parent / "karaoke.ico"
+        if not icone.exists():
+            icone = ROOT / "karaoke.ico"
+        webview.create_window(
+            "Karaokê da Galera", url, width=1280, height=820,
+            min_size=(900, 600), background_color="#0a1128")
+        webview.start(gui="edgechromium" if os.name == "nt" else None,
+                      icon=str(icone) if icone.exists() else None)
+        return "pywebview"
+    except Exception as e:
+        registrar(f"janela pywebview falhou ({e!r}); tentando modo app")
+    # fallback 1: Edge/Chrome --app (janela de aplicativo, sem abas)
+    candidatos = []
+    if os.name == "nt":
+        for base in (os.environ.get("ProgramFiles(x86)", ""),
+                     os.environ.get("ProgramFiles", ""),
+                     os.environ.get("LOCALAPPDATA", "")):
+            if base:
+                candidatos += [Path(base) / "Microsoft/Edge/Application/msedge.exe",
+                               Path(base) / "Google/Chrome/Application/chrome.exe"]
+    else:
+        candidatos = [Path(shutil.which(n) or n) for n in
+                      ("microsoft-edge", "google-chrome", "chromium")]
+    for exe in candidatos:
+        if exe and Path(exe).exists():
+            try:
+                perfil = DATA / "janela-app"
+                subprocess.Popen(
+                    [str(exe), f"--app={url}", f"--user-data-dir={perfil}",
+                     "--window-size=1280,820"],
+                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                    **_SEM_CONSOLE)
+                registrar(f"fallback modo app: {exe}")
+                return "modo-app"
+            except Exception as e:
+                registrar(f"modo app falhou em {exe}: {e!r}")
+    registrar("fallback final: navegador externo")
+    webbrowser.open(url)
+    return "navegador"
+
+
 def main():
     global _servidor
     ap = argparse.ArgumentParser(description="Karaokê da Galera (servidor local)")
     ap.add_argument("--porta", type=int, default=PORT_PADRAO)
-    ap.add_argument("--abrir", action="store_true", help="abre o navegador ao iniciar")
+    ap.add_argument("--abrir", action="store_true",
+                    help="abre a janela do aplicativo (sem navegador externo)")
+    ap.add_argument("--janela", default=None,
+                    help="só abre a janela do aplicativo nesta URL (sem subir servidor)")
     args = ap.parse_args()
+    if args.janela:
+        abrir_janela_app(args.janela)
+        return
 
     carregar_fila()
     carregar_historico()
@@ -3564,7 +3629,14 @@ def main():
     print("=" * 60)
     acordar_trabalhador()
     if args.abrir:
-        threading.Timer(1.0, lambda: webbrowser.open(f"http://localhost:{args.porta}/")).start()
+        # servidor em segundo plano; a janela do app é a tela principal.
+        # Fechar a janela encerra o servidor (convidados caem junto).
+        threading.Thread(target=servidor.serve_forever, daemon=True).start()
+        try:
+            abrir_janela_app(f"http://localhost:{args.porta}/")
+        finally:
+            servidor.shutdown()
+        return
     try:
         servidor.serve_forever()
     except KeyboardInterrupt:

@@ -34,6 +34,13 @@ Como fazer rollback:
   pasta mãe, cria atalho na Área de Trabalho e apaga o `.bat` antigo.
   A pessoa abre pelo `.bat` uma última vez; depois é só o `.exe`.
   Quem chega agora baixa o pacote completo novo, já com o `.exe`.
+- **Janela de aplicativo própria**: clicar Jogar abre o Karaokê numa
+  janela do app (pywebview/WebView2 embutido em `jogo/vendor_app/`,
+  ~2 MB, via atualização), sem navegador externo e sem console. O
+  servidor local continua por trás para os convidados no Wi-Fi; fechar
+  a janela encerra o servidor. Fallback só se a janela falhar: Edge/
+  Chrome em modo app e, em último caso, navegador, com motivo em
+  `data/janela.log`.
 - Visual do launcher polido: ícone na janela, faixa dourada combinando
   com o ícone, título maior com subtítulo, botões com hover/respiro.
 - Build reproduzível sem PyInstaller/Windows: `construir_exe.py`
