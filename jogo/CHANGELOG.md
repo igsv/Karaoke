@@ -5,7 +5,7 @@ Registro de tudo que foi feito em cada versão, para podermos voltar
 2026-12-24): **X** = versão definitiva do jogo (estamos na **1**),
 **Y** = patch oficial/build publicado (agora **2**), **Z** = número
 interno de trabalho (agora **1**). Versão
-publicada: **1.2.1.1** (2026-12-29). Registros
+publicada: **1.2.1.2** (2026-12-29). Registros
 anteriores (1.1.0/1.2.0/1.3.0 etc.) são do esquema antigo, mantidos
 como histórico.
 
@@ -15,6 +15,20 @@ Como fazer rollback:
 - Versão local: usar o zip da versão anterior
   (`karaoke-local-X.Y.Z.zip`); os dados da noite ficam em `data/`
   (fila e histórico) e não são apagados ao trocar de versão.
+
+## 1.2.1.2 — publicado 2026-12-29 (launcher novo na raiz)
+
+- Correção: atualizar pelo launcher antigo só trocava arquivos em
+  `jogo/`; o `launcher.py` da raiz (o que o .exe executa) ficava
+  velho — patch notes novos, tela antiga com conta e botões cortados.
+  Agora `atualizar()` instala launcher/.exe/ícone na raiz e reinicia
+  a janela; ao abrir, o launcher confere `jogo/launcher.py` contra o
+  da raiz e se auto-cura reabrindo novo. A migração no jogo ficou
+  síncrona e menos exigente. Sem baixar o pacote de novo; `data/`
+  intacto. Transição: quem está no launcher antigo atualiza e clica
+  Jogar uma vez (o jogo instala o launcher novo na raiz); daí em
+  diante a atualização se reinicia sozinha.
+- Rollback: Release v1.2.1.1 / backup do launcher.
 
 ## 1.2.1.1 — publicado 2026-12-29 (correção do nome do .exe)
 

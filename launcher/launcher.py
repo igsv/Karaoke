@@ -238,6 +238,7 @@ class Launcher:
         self.jogo = self.raiz / "jogo"
         self.estado_dir = self.raiz / ".launcher"
         self.log = log
+        self.precisa_reiniciar = False
         cfg_path = config or (self.raiz / "config.json")
         self.config = json.loads(Path(cfg_path).read_text(encoding="utf-8")) \
             if Path(cfg_path).exists() else {"fonte": {"tipo": "local", "pasta": "../karaoke-releases"}}
@@ -331,11 +332,39 @@ class Launcher:
                     self._extrair_pacote(item)
                     self.log(f"  extraído: {item['caminho']} -> "
                              f"{item['extrair_para']}/")
+            self.precisa_reiniciar = self.instalar_na_raiz()
             self._salvar_instalado(manifesto)
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
         self.log(f"Atualizado para {manifesto['versao']}. Bora cantar!")
         return manifesto["versao"]
+
+
+    def instalar_na_raiz(self):
+        """Instala launcher/.exe/ícone de jogo/ na raiz da instalação.
+
+        A atualização só escreve em jogo/; sem isto o launcher da raiz
+        (o que o .exe executa) fica velho para sempre — foi o bug da
+        1.2.1.1: patch notes novos, tela antiga com conta. Retorna True
+        se o launcher.py da raiz mudou (precisa reiniciar a janela).
+        """
+        mudou_launcher = False
+        for nome in ("launcher.py", "Karaokê da Galera.exe", "karaoke.ico"):
+            origem, destino = self.jogo / nome, self.raiz / nome
+            if not origem.exists():
+                continue
+            if destino.exists() and sha256_arquivo(origem) == sha256_arquivo(destino):
+                continue
+            temporario = destino.with_suffix(destino.suffix + ".novo")
+            shutil.copyfile(origem, temporario)
+            os.replace(temporario, destino)
+            if nome == "launcher.py":
+                mudou_launcher = True
+            self.log(f"  instalado na raiz: {nome}")
+        antigo = self.raiz / "Karaoke-da-Galera.exe"
+        if antigo.exists() and (self.raiz / "Karaokê da Galera.exe").exists():
+            antigo.unlink()
+        return mudou_launcher
 
 
     def _extrair_pacote(self, item):
@@ -424,6 +453,7 @@ class Launcher:
             if item.get("extrair_para") and \
                     (self.jogo / caminho_seguro(item["caminho"])).exists():
                 self._extrair_pacote(item)
+        self.precisa_reiniciar = self.instalar_na_raiz()
         self._salvar_instalado(antigo)
         self.log(f"Rollback feito: voltou para {antigo['versao']}.")
         return antigo["versao"]
@@ -748,6 +778,18 @@ def interface_grafica(launcher: Launcher):
         else:
             rotulo_status.config(text="Você já está na versão mais nova. Bora cantar!")
 
+
+    def reiniciar_launcher():
+        rotulo_status.config(text="Atualizado! Reabrindo o launcher novo…")
+        janela.update_idletasks()
+        try:
+            subprocess.Popen(
+                [launcher._python(), str(launcher.raiz / "launcher.py")],
+                cwd=launcher.raiz, **SEM_CONSOLE)
+        except Exception:
+            pass
+        janela.destroy()
+
     def atualizar():
         btn_atualizar.config(state="disabled")
         btn_jogar.config(state="disabled")
@@ -759,6 +801,11 @@ def interface_grafica(launcher: Launcher):
         def trabalho():
             try:
                 launcher.atualizar(estado["manifesto"], progresso=progresso)
+                if launcher.precisa_reiniciar:
+                    # launcher novo instalado na raiz: reinicia a janela
+                    # para a tela nova valer já, sem fechar/abrir na mão.
+                    janela.after(0, reiniciar_launcher)
+                    return
                 janela.after(0, lambda: (mostrar_versoes(estado["manifesto"]["versao"], estado["manifesto"]),
                                          rotulo_status.config(text="Atualizado! Bora cantar 🎤")))
             except Exception as e:
@@ -873,6 +920,18 @@ def main():
     launcher = Launcher(Path(args.raiz), Path(args.config) if args.config else None)
 
     if args.comando == "gui":
+        # Auto-cura: se jogo/launcher.py difere do da raiz (atualização
+        # feita por launcher antigo), instala na raiz e reabre já novo.
+        if not os.environ.get("KARAOKE_LAUNCHER_REINICIADO"):
+            try:
+                if launcher.instalar_na_raiz():
+                    env = dict(os.environ, KARAOKE_LAUNCHER_REINICIADO="1")
+                    subprocess.Popen(
+                        [launcher._python(), str(launcher.raiz / "launcher.py")],
+                        cwd=launcher.raiz, env=env, **SEM_CONSOLE)
+                    return
+            except Exception:
+                pass  # nunca impedir abrir o launcher
         interface_grafica(launcher)
     elif args.comando == "status":
         manifesto, tem = launcher.verificar()

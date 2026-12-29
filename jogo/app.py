@@ -53,9 +53,9 @@ CONTAS_FILE = DATA / "contas.json"
 RECORDES_FILE = DATA / "recordes.json"
 PALCO_FILE = DATA / "palco.json"
 PORT_PADRAO = 8765
-VERSAO = "1.2.1.1"  # X.Y.Z do Igor: X = versão definitiva do jogo (1),
+VERSAO = "1.2.1.2"  # X.Y.Z do Igor: X = versão definitiva do jogo (1),
 # Y = patch oficial/build publicado (0 — tudo que publicar agora é 1.0),
-# Z = número interno de trabalho (0 após publicar). Versão publicada: 1.2.1.1 (2026-12-29, correção do nome do .exe).
+# Z = número interno de trabalho (0 após publicar). Versão publicada: 1.2.1.2 (2026-12-29, launcher novo se instala na raiz).
 
 # pacote portable: ffmpeg embutido (pasta ffmpeg/) entra no PATH sozinho
 _ffmpeg_local = ROOT / "ffmpeg"
@@ -119,7 +119,8 @@ def instalar_exe_na_pasta_mae(raiz=None, forcar=False):
     if not forcar and os.name != "nt":
         return resultado
     if not ((mae / "launcher.py").exists()
-            and (mae / "python" / "pythonw.exe").exists()):
+            or (mae / "python" / "pythonw.exe").exists()
+            or (mae / "config.json").exists()):
         return resultado
     cargas = [("Karaokê da Galera.exe", "Karaokê da Galera.exe"),
               ("Karaoke-da-Galera.exe", "Karaokê da Galera.exe"),
@@ -210,7 +211,10 @@ def garantir_vendor_app(raiz=None):
 
 garantir_vendor_app()
 
-threading.Thread(target=instalar_exe_na_pasta_mae, daemon=True).start()
+try:
+    instalar_exe_na_pasta_mae()  # síncrono: thread daemon podia morrer antes
+except Exception:
+    pass
 
 DATA.mkdir(exist_ok=True)
 MEDIA.mkdir(exist_ok=True)
