@@ -53,7 +53,7 @@ CONTAS_FILE = DATA / "contas.json"
 RECORDES_FILE = DATA / "recordes.json"
 PALCO_FILE = DATA / "palco.json"
 PORT_PADRAO = 8765
-VERSAO = "1.2.1.5"  # X.Y.Z do Igor: X = versão definitiva do jogo (1),
+VERSAO = "1.2.1.6"  # X.Y.Z do Igor: X = versão definitiva do jogo (1),
 # Y = patch oficial/build publicado (0 — tudo que publicar agora é 1.0),
 # Z = número interno de trabalho (0 após publicar). Versão publicada: 1.2.1.4 (2026-12-29, mute do mic + latência menor).
 
@@ -444,7 +444,7 @@ def carregar_sessao():
 
 # ---------------------------------------------------------------- sessão local
 # Decisões do Igor (2026-12-23): por enquanto SÓ local (host online é ideia
-# futura marcada, não implementar agora). O host loga com a conta dele e fica
+# futura marcada, não implementar agora). O host fica
 # registrado como dono; a sessão tem nome; a entrada aparece só código, só
 # QR Code ou os dois; limite de pessoas escolhido pelo host (mínimo 1, sem
 # máximo — 0 ou negativo vira 1 automaticamente, sem crashar).
@@ -3499,6 +3499,8 @@ class Manipulador(BaseHTTPRequestHandler):
             if rota == "/api/sessao/criar":
                 if not eh_host(self.client_address[0]):
                     return self.enviar(403, {"erro": "só quem está no PC (host) pode criar uma nova sessão — por enquanto é só local, nada de host online"})
+                if _sessao:
+                    return self.enviar(409, {"erro": "Já existe uma sessão ativa. Encerre a sessão atual (Encerrar noite) antes de criar outra."})
                 # Conta NÃO é obrigatória (Igor, 2026-12-29): conta é
                 # só da fase online. Host local cria sessão sem login,
                 # com nome simples opcional; se vier logado, vincula.
@@ -3724,6 +3726,27 @@ def abrir_janela_app(url, ao_encerrar=None):
     garantir_vendor_app()
     if (ROOT / "vendor_app").is_dir() and str(ROOT / "vendor_app") not in sys.path:
         sys.path.insert(0, str(ROOT / "vendor_app"))
+    if os.name == "nt":
+        # CAUSA RAIZ do fallback pro Edge: o pywebview adiciona ao PATH
+        # "webview/lib/win-x64" (inexistente); a WebView2Loader.dll de
+        # verdade fica em lib/runtimes/win-x64/native. Sem ela no caminho
+        # de DLLs, criar o WebView2 falhava e caía no Edge --app.
+        for pasta_dll in (ROOT / "vendor_app/webview/lib/runtimes/win-x64/native",
+                          ROOT / "vendor_app/webview/lib"):
+            if pasta_dll.is_dir():
+                os.environ["PATH"] = str(pasta_dll) + os.pathsep + os.environ.get("PATH", "")
+                try:
+                    os.add_dll_directory(str(pasta_dll))
+                except (OSError, AttributeError):
+                    pass
+        # Ícone nosso na barra de tarefas (não o do pythonw/Edge):
+        # identidade própria do app no Windows antes de criar a janela.
+        try:
+            import ctypes
+            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(
+                "Igor.KaraokeDaGalera")
+        except Exception as e:
+            registrar(f"AppUserModelID falhou: {e!r}")
     try:
         import importlib
         importlib.invalidate_caches()
@@ -3771,70 +3794,43 @@ def abrir_janela_app(url, ao_encerrar=None):
             threading.Thread(target=encerrar_e_fechar, daemon=True).start()
             return False  # não fecha ainda: o aviso fica visível
 
+        def ao_mostrar():
+            # pywebview só aceita icon= em GTK/Qt; no Windows o ícone da
+            # janela/taskbar vem do Form WinForms. Seta o nosso .ico.
+            try:
+                if icone.exists() and getattr(janela_app, "native", None):
+                    import clr  # noqa
+                    clr.AddReference("System.Drawing")
+                    from System.Drawing import Icon as IconeWin
+                    janela_app.native.Icon = IconeWin(str(icone))
+            except Exception as e:
+                registrar(f"ícone da janela falhou: {e!r}")
+        try:
+            janela_app.events.shown += ao_mostrar
+        except Exception:
+            pass
         try:
             janela_app.events.closing += ao_clicar_x
         except Exception:
             pass
-        try:
-            webview.start(gui="edgechromium" if os.name == "nt" else None,
-                          icon=str(icone) if icone.exists() else None)
-        except Exception:
-            registrar("edgechromium falhou; tentando gui padrão do pywebview")
-            webview.start(icon=str(icone) if icone.exists() else None)
+        # Só WebView2 (janela própria). Nada de gui padrão/mshtml/Edge:
+        # se falhar, o except abaixo mostra erro claro.
+        webview.start(gui="edgechromium" if os.name == "nt" else None,
+                      icon=str(icone) if icone.exists() else None)
         return "pywebview"
     except Exception as e:
         import traceback
-        registrar("janela pywebview falhou; tentando modo app\n"
+        registrar("janela própria falhou (sem fallback pro Edge)\n"
                   + traceback.format_exc())
-    # fallback 1: Edge/Chrome --app (janela de aplicativo, sem abas)
-    candidatos = []
-    if os.name == "nt":
-        for base in (os.environ.get("ProgramFiles(x86)", ""),
-                     os.environ.get("ProgramFiles", ""),
-                     os.environ.get("LOCALAPPDATA", "")):
-            if base:
-                candidatos += [Path(base) / "Microsoft/Edge/Application/msedge.exe",
-                               Path(base) / "Google/Chrome/Application/chrome.exe"]
-    else:
-        candidatos = [Path(shutil.which(n) or n) for n in
-                      ("microsoft-edge", "google-chrome", "chromium")]
-    for exe in candidatos:
-        if exe and Path(exe).exists():
-            try:
-                perfil = DATA / "janela-app"
-                processo = subprocess.Popen(
-                    [str(exe), f"--app={url}", f"--user-data-dir={perfil}",
-                     "--window-size=1280,820"],
-                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                    **_SEM_CONSOLE)
-                registrar(f"fallback modo app: {exe}")
-                # ESPERA a janela fechar: retornar na hora derrubava o
-                # servidor (ERR_CONNECTION_REFUSED no localhost).
-                processo.wait()
-                if ao_encerrar:
-                    ao_encerrar()
-                return "modo-app"
-            except Exception as e:
-                registrar(f"modo app falhou em {exe}: {e!r}")
-    registrar("fallback final: navegador externo")
-    webbrowser.open(url)
-    # servidor fica de pé até a pessoa encerrar nesta caixinha
-    try:
-        import tkinter as tk
-        janela = tk.Tk()
-        janela.title("Karaokê da Galera")
-        janela.configure(bg="#0a1128")
-        tk.Label(janela, text="Karaokê rodando no navegador.\n"
-                              "Feche esta janelinha para encerrar o servidor.",
-                 bg="#0a1128", fg="#ffffff",
-                 font=("Segoe UI", 12)).pack(padx=28, pady=22)
-        janela.mainloop()
-    except Exception:
-        pass
-    if ao_encerrar:
-        ao_encerrar()
-    return "navegador"
-
+        # Sem fallback silencioso pro Edge: erro claro pro jogador.
+        _aviso_erro_amigavel(
+            "Não consegui abrir a janela do Karaokê da Galera.\n\n"
+            "O jogo NÃO foi aberto no Edge. Feche e tente de novo; "
+            "se continuar, mande o arquivo data/janela.log pro Igor.\n\n"
+            f"Detalhe: {e}")
+        if ao_encerrar:
+            ao_encerrar()
+        return "erro-janela"
 
 def main():
     global _servidor

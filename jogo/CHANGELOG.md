@@ -5,7 +5,7 @@ Registro de tudo que foi feito em cada versão, para podermos voltar
 2026-12-24): **X** = versão definitiva do jogo (estamos na **1**),
 **Y** = patch oficial/build publicado (agora **2**), **Z** = número
 interno de trabalho (agora **1**). Versão
-publicada: **1.2.1.5** (2026-12-29). Registros
+publicada: **1.2.1.6** (2026-12-29). Registros
 anteriores (1.1.0/1.2.0/1.3.0 etc.) são do esquema antigo, mantidos
 como histórico.
 
@@ -15,6 +15,26 @@ Como fazer rollback:
 - Versão local: usar o zip da versão anterior
   (`karaoke-local-X.Y.Z.zip`); os dados da noite ficam em `data/`
   (fila e histórico) e não são apagados ao trocar de versão.
+
+## 1.2.1.6 — publicado 2026-12-29 (janela própria de verdade)
+
+- Causa do jogo abrir no Edge: a WebView2Loader.dll fica em
+  vendor_app/webview/lib/runtimes/win-x64/native, mas o pywebview
+  procurava em lib/win-x64 (inexistente). Agora o caminho certo entra
+  no PATH/add_dll_directory antes de importar o webview.
+- Ícone nosso na janela e na barra de tarefas: AppUserModelID próprio
+  + ícone do Form WinForms (icon= do pywebview só vale GTK/Qt).
+- Sem fallback silencioso pro Edge/navegador: se a janela própria
+  falhar, erro claro na tela e detalhe em data/janela.log.
+- Eco/reverb audível: normalize=false, impulso forte, eco com
+  feedback (170ms) em paralelo e slider de quantidade. O seco não
+  passa pelo efeito, latência do seco igual.
+- Palco só dentro da sessão: sem sessão criada, só a tela de criar
+  sessão fica ativa.
+- Host sem login pra criar sessão, textos de conta removidos.
+- Nova sessão só após encerrar a atual: criar com sessão ativa é
+  bloqueado com mensagem clara, formulário some enquanto ativa.
+- Rollback: voltar para a release v1.2.1.5.
 
 ## 1.2.1.5 — publicado 2026-12-29 (launcher enxerga atualização nova)
 

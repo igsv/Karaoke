@@ -274,7 +274,7 @@
         <button class="secundario" id="btn-pasta-lobby" style="display:none">📁 Pasta de músicas</button>
         <button class="secundario" id="btn-encerrar-lobby" style="display:none">🌙 Encerrar noite</button>
       </div>
-      <p class="aviso">O host loga com a conta dele e cria a sessão aqui no PC; a galera entra pelo celular no mesmo Wi-Fi, com nome + código. Criar outra sessão invalida o código anterior.</p>
+      <p class="aviso">O host cria a sessão aqui no PC, sem login; a galera entra pelo celular no mesmo Wi-Fi, com nome + código. Criar outra sessão invalida o código anterior.</p>
     </div>
 
     <div class="cartao" id="painel-usuarios" style="display:none">
@@ -357,7 +357,7 @@
     </div>
   </section>
 
-  <section>
+  <section id="secao-palco" style="display:none">
     <div id="palco">
       <div id="arte"></div><div id="veu"></div>
       <div id="letra"><p class="atual">Peça uma música na fila — ela entra sozinha 🎤</p></div>
@@ -401,7 +401,8 @@
             <button class="secundario" id="btn-mic-mudo" style="display:none">🔇 Mudo rápido</button>
             <select id="mic-dispositivo" title="Dispositivo de entrada"></select>
             <label>Volume do mic <input type="range" id="vol-mic" min="0" max="150" value="100"></label>
-            <label><input type="checkbox" id="mic-reverb"> Eco/reverb leve</label>
+            <label><input type="checkbox" id="mic-reverb"> Eco/reverb</label>
+            <label>Quantidade <input type="range" id="mic-reverb-qtd" min="0" max="100" value="55"></label>
           </div>
           <div class="linha" style="margin-top:8px">
             <span style="font-size:13px">Sinal:</span>
@@ -638,7 +639,7 @@
       <tr><td><strong>Pasta de músicas e encerrar a noite</strong></td><td>—</td><td>—</td><td>✅</td></tr>
     </table>
     </div>
-    <p class="fraco">Resumo da noite: host loga, cria a sessão e mostra o código/QR → galera entra pelo celular e pede música → fila anda, palco canta até o final (pular não conta nos recordes!) → host encerra a noite e decide se salva as músicas. Boa cantoria! 🎤</p>
+    <p class="fraco">Resumo da noite: host cria a sessão (sem login) e mostra o código/QR → galera entra pelo celular e pede música → fila anda, palco canta até o final (pular não conta nos recordes!) → host encerra a noite e decide se salva as músicas. Boa cantoria! 🎤</p>
   </details>
 </section>
 <footer style="text-align:center;padding:10px;font-size:11px;color:var(--fraco)">Karaokê da Galera <span id="versao-rodape"></span> · © 2026 Igor Gabriel de Souza Vieira</footer>
@@ -1163,13 +1164,17 @@ async function atualizarSessao(){
     const d = await api('/api/sessao');
     sessaoAtual = d;
     ehHost = !!d.eh_host;
+    // Palco só dentro de sessão: sem sessão criada, a tela ativa é
+    // só a de criar sessão (nada de palco vazio do lado).
+    $('secao-palco').style.display =
+      (d.ativa || PALCO_DESPRENDIDO) ? '' : 'none';
     if(contaAtual) mostrarSetlists();
     carregarMusicasMenu(); // fundo do menu: só host, sem biblioteca = silêncio
     $('painel-usuarios').style.display = d.eh_host ? '' : 'none';
-    $('form-sessao').style.display = d.eh_host ? '' : 'none';
+    $('form-sessao').style.display = (d.eh_host && !d.ativa) ? '' : 'none';
     for(const id of ['btn-pasta-menu','btn-pasta-lobby','btn-encerrar-menu','btn-encerrar-lobby'])
       $(id).style.display = d.eh_host ? '' : 'none';
-    $('btn-criar-sessao').style.display = d.eh_host ? '' : 'none';
+    $('btn-criar-sessao').style.display = (d.eh_host && !d.ativa) ? '' : 'none';
     if(d.ativa){
       $('sessao-nome').textContent = d.nome || 'Sessão da noite';
       $('sessao-nome').style.display = 'block';
@@ -1207,7 +1212,6 @@ $('btn-criar-sessao').onclick = async () => {
   const gb = $('nova-sessao-gb').value.trim();
   try{
     const d = await post('/api/sessao/criar', {
-      conta_token: contaToken,
       nome: $('nova-sessao-nome').value.trim(),
       host_nome: ($('nome') ? $('nome').value.trim() : ''),
       entrada, modo_arquivos: modo,
@@ -2067,34 +2071,56 @@ function micVU(){
 }
 
 function micImpulsoReverb(ctx){
-  const dur = Math.floor(ctx.sampleRate * 1.4);
+  const dur = Math.floor(ctx.sampleRate * 1.1);
   const buffer = ctx.createBuffer(2, dur, ctx.sampleRate);
   for(let canal = 0; canal < 2; canal++){
     const dados = buffer.getChannelData(canal);
     for(let i = 0; i < dur; i++)
-      dados[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / dur, 2.6);
+      dados[i] = (Math.random() * 2 - 1) * 0.55 * Math.pow(1 - i / dur, 1.8);
   }
   return buffer;
 }
 
+let micEcoDelay = null, micEcoFeedback = null;
 function micAplicarReverb(){
-  // Reverb fora do caminho quando desligado: convolver conectado
-  // (mesmo com wet em 0) só adiciona processamento/atraso.
+  // Eco/reverb AUDÍVEL, em paralelo: o seco (micGain->master) nunca
+  // passa por aqui, então a latência do seco não muda. Causa do
+  // "não faz nada": convolver com normalize=true (padrão) esmaga o
+  // ganho de um impulso longo + wet 0.22 = inaudível. Agora
+  // normalize=false, impulso forte, wet pelo slider e um eco com
+  // feedback (delay 170ms) que é o efeito clássico de karaokê.
   if(!micCtx || !micGain || !micMaster) return;
   const ligado = $('mic-reverb').checked;
+  const qtd = ($('mic-reverb-qtd').value / 100);
   if(ligado && !micConvolver){
-    micConvolver = micCtx.createConvolver();
-    micConvolver.buffer = micImpulsoReverb(micCtx);
     micWet = micCtx.createGain();
-    micWet.gain.value = 0.22;
+    micWet.gain.value = qtd * 1.1;
+    micWet.connect(micMaster);
+    micConvolver = micCtx.createConvolver();
+    micConvolver.normalize = false;
+    micConvolver.buffer = micImpulsoReverb(micCtx);
     micGain.connect(micConvolver);
     micConvolver.connect(micWet);
-    micWet.connect(micMaster);
+    // eco: delay + feedback filtrado, também em paralelo
+    micEcoDelay = micCtx.createDelay(1);
+    micEcoDelay.delayTime.value = 0.17;
+    const filtro = micCtx.createBiquadFilter();
+    filtro.type = 'lowpass'; filtro.frequency.value = 3200;
+    micEcoFeedback = micCtx.createGain();
+    micEcoFeedback.gain.value = 0.38;
+    micGain.connect(micEcoDelay);
+    micEcoDelay.connect(filtro);
+    filtro.connect(micEcoFeedback);
+    micEcoFeedback.connect(micEcoDelay);
+    micEcoDelay.connect(micWet);
+  }else if(ligado && micWet){
+    micWet.gain.setTargetAtTime(qtd * 1.1, micCtx.currentTime, 0.02);
   }else if(!ligado && micConvolver){
     try{ micGain.disconnect(micConvolver); }catch(e){}
-    try{ micConvolver.disconnect(); }catch(e){}
-    try{ micWet.disconnect(); }catch(e){}
-    micConvolver = micWet = null;
+    try{ micGain.disconnect(micEcoDelay); }catch(e){}
+    [micConvolver, micEcoDelay, micEcoFeedback, micWet].forEach(
+      n => { try{ n && n.disconnect(); }catch(e){} });
+    micConvolver = micWet = micEcoDelay = micEcoFeedback = null;
   }
 }
 function micAplicarMudo(){
@@ -2186,7 +2212,7 @@ function micDesligar(atualizarUi = true){
   if(micStream) micStream.getTracks().forEach(t => t.stop());
   if(micCtx) micCtx.close().catch(()=>{});
   micStream = micCtx = micGain = micAnalyser = micWet = null;
-  micMaster = micFonte = micConvolver = null;
+  micMaster = micFonte = micConvolver = micEcoDelay = micEcoFeedback = null;
   $('mic-vu-nivel').style.width = '0%';
   if(atualizarUi){
     $('btn-mic').textContent = '🎤 Ligar microfone';
@@ -2205,6 +2231,7 @@ $('vol-mic').addEventListener('input', () => {
   if(micGain) micGain.gain.value = $('vol-mic').value / 100;
 });
 $('mic-reverb').addEventListener('change', micAplicarReverb);
+$('mic-reverb-qtd').addEventListener('input', micAplicarReverb);
 $('mic-dispositivo').addEventListener('change', e => {
   if(micLigado) micLigar(e.target.value);
 });
