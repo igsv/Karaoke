@@ -130,6 +130,14 @@ int WINAPI WinMain(HINSTANCE instancia, HINSTANCE anterior,
         juntar(pythonw, raiz, L"\\python\\pythonw.exe");
         juntar(launcher, raiz, L"\\launcher.py");
     }
+    /* Prefere jogo\\launcher.py: é o que a atualização troca; o da
+     * raiz pode estar velho se a migração falhou um dia. O launcher
+     * detecta que está em jogo\\ e usa a pasta mãe como raiz. */
+    {
+        static wchar_t launcher_jogo[MAX_PATH_W];
+        juntar(launcher_jogo, raiz, L"\\jogo\\launcher.py");
+        if (existe(launcher_jogo)) copiar(launcher, launcher_jogo);
+    }
     if (!existe(pythonw) || !existe(launcher)) {
         MessageBoxW(0,
             L"Faltou o Python embutido (python\\pythonw.exe).\n\n"

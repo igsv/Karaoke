@@ -59,6 +59,7 @@ from pathlib import Path
 
 NOME = "Karaokê da Galera"
 COPYRIGHT = "© 2026 Igor Gabriel de Souza Vieira"
+TEXTO_ENCERRANDO = "Encerrando servidor..."
 # Windows: nenhum processo filho abre console/cmd, nunca.
 SEM_CONSOLE = {"creationflags": 0x08000000} if os.name == "nt" else {}
 # Pastas que nunca entram em atualização nem são sobrescritas.
@@ -344,26 +345,49 @@ class Launcher:
         """Instala launcher/.exe/ícone de jogo/ na raiz da instalação.
 
         A atualização só escreve em jogo/; sem isto o launcher da raiz
-        (o que o .exe executa) fica velho para sempre — foi o bug da
-        1.2.1.1: patch notes novos, tela antiga com conta. Retorna True
-        se o launcher.py da raiz mudou (precisa reiniciar a janela).
+        (o que o .exe executa) fica velho para sempre. Cada arquivo é
+        isolado e o launcher.py vai primeiro: .exe travado no Windows
+        (em uso/antivírus) não impede o launcher novo de entrar.
+        Retorna True se o launcher.py da raiz mudou.
         """
         mudou_launcher = False
-        for nome in ("launcher.py", "Karaokê da Galera.exe", "karaoke.ico"):
+        for nome in ("launcher.py", "karaoke.ico", "Karaokê da Galera.exe"):
             origem, destino = self.jogo / nome, self.raiz / nome
             if not origem.exists():
                 continue
-            if destino.exists() and sha256_arquivo(origem) == sha256_arquivo(destino):
+            try:
+                if destino.exists() and sha256_arquivo(origem) == sha256_arquivo(destino):
+                    continue
+            except Exception:
+                pass
+            temporario = destino.with_name(destino.name + ".novo")
+            for tentativa in range(3):
+                try:
+                    shutil.copyfile(origem, temporario)
+                    os.replace(temporario, destino)
+                    break
+                except Exception as e:
+                    self.log(f"  instalar {nome}: tentativa {tentativa + 1} falhou ({e})")
+                    try:
+                        velho = destino.with_name(destino.name + ".velho")
+                        if velho.exists():
+                            velho.unlink()
+                        if destino.exists():
+                            destino.rename(velho)
+                    except Exception:
+                        pass
+                    time.sleep(0.3)
+            else:
                 continue
-            temporario = destino.with_suffix(destino.suffix + ".novo")
-            shutil.copyfile(origem, temporario)
-            os.replace(temporario, destino)
             if nome == "launcher.py":
                 mudou_launcher = True
             self.log(f"  instalado na raiz: {nome}")
         antigo = self.raiz / "Karaoke-da-Galera.exe"
-        if antigo.exists() and (self.raiz / "Karaokê da Galera.exe").exists():
-            antigo.unlink()
+        try:
+            if antigo.exists() and (self.raiz / "Karaokê da Galera.exe").exists():
+                antigo.unlink()
+        except Exception:
+            pass
         return mudou_launcher
 
 
@@ -870,22 +894,49 @@ def interface_grafica(launcher: Launcher):
         janela.destroy()
         launcher.jogar()
 
+    def mostrar_encerrando():
+        """Janelinha imediata ao clicar no X: o jogador vê que está
+        encerrando (a checagem/decisão pode demorar um pouquinho)."""
+        aviso = tk.Toplevel(janela)
+        aviso.title(NOME)
+        aviso.configure(bg=FUNDO)
+        aviso.transient(janela)
+        aviso.resizable(False, False)
+        aviso.protocol("WM_DELETE_WINDOW", lambda: None)
+        rotulo(aviso, TEXTO_ENCERRANDO, 14, negrito=True).pack(padx=36, pady=24)
+        aviso.update_idletasks()
+        x = janela.winfo_x() + max(0, (janela.winfo_width() - aviso.winfo_width()) // 2)
+        y = janela.winfo_y() + max(0, (janela.winfo_height() - aviso.winfo_height()) // 2)
+        aviso.geometry(f"+{x}+{y}")
+        aviso.lift()
+        aviso.update()  # pinta na tela já, antes de qualquer espera
+        return aviso
+
     def ao_fechar():
-        # modo fixo: antes de fechar de vez, o aviso de salvar as músicas
-        estado = launcher.estado_fechar()
-        if estado and estado.get("precisa_aviso"):
-            resposta = messagebox.askyesnocancel(
-                NOME,
-                "Você está saindo do jogo sem manter as músicas salvas "
-                "neste dispositivo.\n\n"
-                f"Deseja salvar as {estado.get('quantidade', 0)} música(s) "
-                f"tocadas hoje em:\n{estado.get('pasta_musicas', '')}\n\n"
-                "Sim = salvar para sempre neste SSD\n"
-                "Não = apagar as músicas de hoje\n"
-                "Cancelar = voltar ao jogo")
-            if resposta is None:
-                return
-            launcher.decidir_fechar(salvar=resposta)
+        aviso = mostrar_encerrando()
+        try:
+            # modo fixo: antes de fechar de vez, o aviso de salvar as músicas
+            estado = launcher.estado_fechar()
+            if estado and estado.get("precisa_aviso"):
+                aviso.destroy()
+                resposta = messagebox.askyesnocancel(
+                    NOME,
+                    "Você está saindo do jogo sem manter as músicas salvas "
+                    "neste dispositivo.\n\n"
+                    f"Deseja salvar as {estado.get('quantidade', 0)} música(s) "
+                    f"tocadas hoje em:\n{estado.get('pasta_musicas', '')}\n\n"
+                    "Sim = salvar para sempre neste SSD\n"
+                    "Não = apagar as músicas de hoje\n"
+                    "Cancelar = voltar ao jogo")
+                if resposta is None:
+                    return
+                aviso = mostrar_encerrando()
+                launcher.decidir_fechar(salvar=resposta)
+        finally:
+            try:
+                aviso.destroy()
+            except Exception:
+                pass
         janela.destroy()
 
     janela.protocol("WM_DELETE_WINDOW", ao_fechar)
@@ -904,7 +955,11 @@ def main():
                              "conta-entrar", "conta-sair",
                              "jogar", "como-jogar", "rollback", "fechar"])
     ap.add_argument("--usuario", default=None, help="usuário da conta")
-    ap.add_argument("--raiz", default=str(Path(__file__).resolve().parent),
+    _aqui = Path(__file__).resolve().parent
+    _raiz_padrao = _aqui.parent if (_aqui.name == "jogo" and
+                                    ((_aqui.parent / "config.json").exists() or
+                                     (_aqui.parent / "python").is_dir())) else _aqui
+    ap.add_argument("--raiz", default=str(_raiz_padrao),
                     help="pasta da instalação (padrão: pasta do launcher)")
     ap.add_argument("--config", default=None, help="caminho do config.json")
     ap.add_argument("--sim", action="store_true",

@@ -5,7 +5,7 @@ Registro de tudo que foi feito em cada versão, para podermos voltar
 2026-12-24): **X** = versão definitiva do jogo (estamos na **1**),
 **Y** = patch oficial/build publicado (agora **2**), **Z** = número
 interno de trabalho (agora **1**). Versão
-publicada: **1.2.1.2** (2026-12-29). Registros
+publicada: **1.2.1.3** (2026-12-29). Registros
 anteriores (1.1.0/1.2.0/1.3.0 etc.) são do esquema antigo, mantidos
 como histórico.
 
@@ -15,6 +15,34 @@ Como fazer rollback:
 - Versão local: usar o zip da versão anterior
   (`karaoke-local-X.Y.Z.zip`); os dados da noite ficam em `data/`
   (fila e histórico) e não são apagados ao trocar de versão.
+
+## 1.2.1.3 — publicado 2026-12-29 (aviso ao fechar)
+
+- Ao clicar no X (janela do jogo e launcher), aparece na hora a
+  janelinha **"Encerrando servidor..."** para o jogador saber que está
+  encerrando/salvando — antes a janela só demorava um pouquinho sem
+  dizer nada. No jogo, o aviso fica na tela enquanto o servidor
+  encerra em segundo plano e a janela só fecha no fim; no launcher, o
+  aviso aparece antes da checagem de músicas da noite (se houver
+  decisão salvar/apagar, a pergunta vem depois do aviso). Sem console,
+  sem travar a interface, `data/` intacto, sem baixar o pacote de novo.
+- Correção da migração (launcher antigo com conta sobrevivia): a cópia
+  para a raiz era um bloco único e silencioso começando pelo .exe —
+  se ele estivesse travado, o `launcher.py` novo nunca entrava. Agora
+  cada arquivo é isolado, `launcher.py` vai primeiro, com tentativas,
+  renomear o velho para o lado, conferência de hash e log em
+  `.launcher/migracao.log`. O .exe novo prefere `jogo/launcher.py`
+  (o que a atualização troca) e o launcher detecta a raiz pela pasta
+  mãe. Sem baixar o pacote de novo.
+- Janela própria de verdade: `vendor_app` extraído do zip entra no
+  caminho de importação (antes o `import webview` falhava e caía no
+  Edge --app). Servidor sobe e passa por healthcheck (`/api/info`)
+  antes de abrir a janela; se a porta estiver ocupada por um servidor
+  nosso já de pé, abre nele; se falhar, caixinha de erro amigável e
+  log em `data/janela.log`. Fallback Edge/navegador agora espera a
+  janela fechar antes de encerrar o servidor (era o
+  ERR_CONNECTION_REFUSED: retornava na hora e derrubava o servidor).
+- Rollback: Release v1.2.1.2 / backup do launcher.
 
 ## 1.2.1.2 — publicado 2026-12-29 (launcher novo na raiz)
 

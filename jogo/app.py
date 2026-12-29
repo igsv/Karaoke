@@ -53,9 +53,9 @@ CONTAS_FILE = DATA / "contas.json"
 RECORDES_FILE = DATA / "recordes.json"
 PALCO_FILE = DATA / "palco.json"
 PORT_PADRAO = 8765
-VERSAO = "1.2.1.2"  # X.Y.Z do Igor: X = versão definitiva do jogo (1),
+VERSAO = "1.2.1.3"  # X.Y.Z do Igor: X = versão definitiva do jogo (1),
 # Y = patch oficial/build publicado (0 — tudo que publicar agora é 1.0),
-# Z = número interno de trabalho (0 após publicar). Versão publicada: 1.2.1.2 (2026-12-29, launcher novo se instala na raiz).
+# Z = número interno de trabalho (0 após publicar). Versão publicada: 1.2.1.3 (2026-12-29, aviso Encerrando servidor... ao fechar).
 
 # pacote portable: ffmpeg embutido (pasta ffmpeg/) entra no PATH sozinho
 _ffmpeg_local = ROOT / "ffmpeg"
@@ -106,57 +106,124 @@ def _criar_atalho_windows(exe, pasta):
         return False
 
 
+def _instalar_arquivo(origem, destino, registrar):
+    """Copia origem->destino de forma robusta no Windows.
+
+    Retorna True se destino ficou igual à origem. Nunca levanta:
+    arquivo travado (ex.: .exe em uso/antivírus) não pode impedir os
+    outros — foi assim que o launcher velho sobreviveu à 1.2.1.2.
+    """
+    try:
+        if destino.exists() and _sha256(origem) == _sha256(destino):
+            return True
+    except Exception as e:
+        registrar(f"{destino.name}: hash falhou {e!r}")
+    temporario = destino.with_name(destino.name + ".novo")
+    for tentativa in range(3):
+        try:
+            shutil.copyfile(origem, temporario)
+            os.replace(temporario, destino)
+            break
+        except Exception as e:
+            registrar(f"{destino.name}: tentativa {tentativa + 1} {e!r}")
+            # destino travado: renomeia o velho para o lado (Windows
+            # permite renomear arquivo em uso) e tenta de novo.
+            try:
+                velho = destino.with_name(destino.name + ".velho")
+                if velho.exists():
+                    velho.unlink()
+                if destino.exists():
+                    destino.rename(velho)
+            except Exception as e2:
+                registrar(f"{destino.name}: renomear velho {e2!r}")
+            time.sleep(0.3)
+    else:
+        try:
+            temporario.unlink()
+        except Exception:
+            pass
+        return False
+    try:
+        ok = _sha256(origem) == _sha256(destino)
+        registrar(f"{destino.name}: instalado, hash confere={ok}")
+        return ok
+    except Exception as e:
+        registrar(f"{destino.name}: conferir hash {e!r}")
+        return False
+
+
 def instalar_exe_na_pasta_mae(raiz=None, forcar=False):
-    """Instala .exe/launcher/ícone na pasta mãe. Retorna dict do que fez.
+    """Instala launcher/.exe/ícone na pasta mãe. Retorna dict do que fez.
 
     Só age no layout do launcher (jogo/ dentro da pasta da instalação,
     com launcher.py e python/pythonw.exe ao lado). Fora disso (dev,
-    portable solto) não faz nada.
+    portable solto) não faz nada. Cada arquivo é isolado e o
+    launcher.py vai PRIMEIRO: se o .exe estiver travado, o launcher
+    novo entra mesmo assim. Erros vão para .launcher/migracao.log
+    (nunca silenciosos, nunca console).
     """
     raiz = Path(raiz or ROOT)
     mae = raiz.parent
-    resultado = {"instalado": False, "atalho": False, "bat_aposentado": False}
+    resultado = {"instalado": False, "atalho": False, "bat_aposentado": False,
+                 "launcher": False, "erros": []}
     if not forcar and os.name != "nt":
         return resultado
     if not ((mae / "launcher.py").exists()
             or (mae / "python" / "pythonw.exe").exists()
             or (mae / "config.json").exists()):
         return resultado
-    cargas = [("Karaokê da Galera.exe", "Karaokê da Galera.exe"),
-              ("Karaoke-da-Galera.exe", "Karaokê da Galera.exe"),
-              ("launcher.py", "launcher.py"),
-              ("karaoke.ico", "karaoke.ico")]
-    try:
-        for origem_nome, destino_nome in cargas:
-            origem, destino = raiz / origem_nome, mae / destino_nome
-            if not origem.exists():
-                continue
-            if destino.exists() and _sha256(origem) == _sha256(destino):
-                continue
-            temporario = destino.with_suffix(destino.suffix + ".novo")
-            shutil.copyfile(origem, temporario)
-            os.replace(temporario, destino)
+
+    def registrar(msg):
+        resultado["erros"].append(msg)
+        try:
+            pasta = mae / ".launcher"
+            pasta.mkdir(exist_ok=True)
+            with open(pasta / "migracao.log", "a", encoding="utf-8") as f:
+                f.write(f"{VERSAO} {msg}\n")
+        except Exception:
+            pass
+
+    cargas = [("launcher.py", "launcher.py"),
+              ("karaoke.ico", "karaoke.ico"),
+              ("Karaokê da Galera.exe", "Karaokê da Galera.exe"),
+              ("Karaoke-da-Galera.exe", "Karaokê da Galera.exe")]
+    vistos = set()
+    for origem_nome, destino_nome in cargas:
+        if destino_nome in vistos:
+            continue
+        origem, destino = raiz / origem_nome, mae / destino_nome
+        if not origem.exists():
+            continue
+        vistos.add(destino_nome)
+        if _instalar_arquivo(origem, destino, registrar):
             resultado["instalado"] = True
-        exe = mae / "Karaokê da Galera.exe"
-        if exe.exists():
+            if destino_nome == "launcher.py":
+                resultado["launcher"] = True
+    exe = mae / "Karaokê da Galera.exe"
+    if exe.exists():
+        try:
             if os.name == "nt":
                 resultado["atalho"] = _criar_atalho_windows(exe, mae)
-            antigo = mae / "Karaoke-da-Galera.exe"
-            if antigo.exists() and antigo != exe:
-                antigo.unlink()
-            bat = mae / "iniciar-launcher.bat"
-            if bat.exists():
-                bat.unlink()
-                resultado["bat_aposentado"] = True
+        except Exception as e:
+            registrar(f"atalho: {e!r}")
+        for nome in ("Karaoke-da-Galera.exe", "iniciar-launcher.bat"):
+            antigo = mae / nome
+            try:
+                if antigo.exists() and antigo != exe:
+                    antigo.unlink()
+                    if nome.endswith(".bat"):
+                        resultado["bat_aposentado"] = True
+            except Exception as e:
+                registrar(f"apagar {nome}: {e!r}")
+        try:
             marcador = mae / ".launcher" / "exe-instalado.json"
             marcador.parent.mkdir(exist_ok=True)
             marcador.write_text(json.dumps(
                 {"versao": VERSAO, **resultado}, ensure_ascii=False),
                 encoding="utf-8")
-    except Exception:
-        pass  # migração nunca pode impedir a noite de karaokê
+        except Exception as e:
+            registrar(f"marcador: {e!r}")
     return resultado
-
 
 
 def garantir_vendor_app(raiz=None):
@@ -210,6 +277,11 @@ def garantir_vendor_app(raiz=None):
 
 
 garantir_vendor_app()
+# vendor_app pode ter acabado de ser extraído do zip: o sys.path do
+# topo rodou antes de a pasta existir, então registra de novo — sem
+# isto o import webview falhava e caía no Edge --app.
+if (ROOT / "vendor_app").is_dir() and str(ROOT / "vendor_app") not in sys.path:
+    sys.path.insert(0, str(ROOT / "vendor_app"))
 
 try:
     instalar_exe_na_pasta_mae()  # síncrono: thread daemon podia morrer antes
@@ -3599,32 +3671,117 @@ def aviso_ao_fechar_no_console():
 
 
 
-def abrir_janela_app(url):
+def _registrar_janela(msg):
+    try:
+        DATA.mkdir(exist_ok=True)
+        with open(DATA / "janela.log", "a", encoding="utf-8") as f:
+            f.write(msg + "\n")
+    except OSError:
+        pass
+
+
+def esperar_servidor(porta, timeout=15):
+    """Healthcheck: só abre a janela quando /api/info responde 200."""
+    limite = time.time() + timeout
+    ultimo = None
+    while time.time() < limite:
+        try:
+            with urllib.request.urlopen(
+                    f"http://localhost:{porta}/api/info", timeout=2) as r:
+                if r.status == 200:
+                    return True
+        except Exception as e:
+            ultimo = e
+        time.sleep(0.2)
+    _registrar_janela(f"healthcheck falhou porta {porta}: {ultimo!r}")
+    return False
+
+
+def _aviso_erro_amigavel(texto):
+    """Caixinha de erro visível (Tk), sem console. Nunca levanta."""
+    try:
+        import tkinter as tk
+        from tkinter import messagebox
+        raiz = tk.Tk(); raiz.withdraw()
+        messagebox.showerror("Karaokê da Galera", texto)
+        raiz.destroy()
+    except Exception:
+        pass
+
+
+def abrir_janela_app(url, ao_encerrar=None):
     """Janela de aplicativo própria (pywebview/WebView2), sem navegador
     externo e sem console. O servidor local continua por trás para os
     convidados no Wi-Fi. Fallback só se a janela falhar: Edge/Chrome em
     modo app (--app, janela sem abas/barra) e, em último caso, navegador,
     sempre registrando o motivo em data/janela.log."""
-    def registrar(msg):
-        try:
-            DATA.mkdir(exist_ok=True)
-            with open(DATA / "janela.log", "a", encoding="utf-8") as f:
-                f.write(msg + "\n")
-        except OSError:
-            pass
+    registrar = _registrar_janela
+    # garante vendor_app no caminho mesmo se extraído agora
+    garantir_vendor_app()
+    if (ROOT / "vendor_app").is_dir() and str(ROOT / "vendor_app") not in sys.path:
+        sys.path.insert(0, str(ROOT / "vendor_app"))
     try:
+        import importlib
+        importlib.invalidate_caches()
         import webview
         icone = ROOT.parent / "karaoke.ico"
         if not icone.exists():
             icone = ROOT / "karaoke.ico"
-        webview.create_window(
+        janela_app = webview.create_window(
             "Karaokê da Galera", url, width=1280, height=820,
             min_size=(900, 600), background_color="#0a1128")
-        webview.start(gui="edgechromium" if os.name == "nt" else None,
-                      icon=str(icone) if icone.exists() else None)
+        encerrando = {"sim": False}
+
+        def ao_clicar_x():
+            # Aviso imediato: segura a janela aberta mostrando
+            # "Encerrando servidor..." enquanto encerra/salva em
+            # segundo plano; só fecha de verdade no fim. Sem travar
+            # a interface e sem console.
+            if encerrando["sim"]:
+                return False
+            encerrando["sim"] = True
+            try:
+                janela_app.evaluate_js(
+                    "(()=>{const d=document.createElement('div');"
+                    "d.textContent='Encerrando servidor...';"
+                    "d.style.cssText='position:fixed;inset:0;z-index:99999;"
+                    "display:flex;align-items:center;justify-content:center;"
+                    "background:#0a1128;color:#fff;"
+                    "font:600 28px Segoe UI,sans-serif';"
+                    "document.body.appendChild(d);})()")
+            except Exception:
+                pass
+
+            def encerrar_e_fechar():
+                try:
+                    if ao_encerrar:
+                        ao_encerrar()
+                except Exception as e:
+                    registrar(f"encerrar servidor falhou: {e!r}")
+                finally:
+                    try:
+                        janela_app.destroy()
+                    except Exception:
+                        pass
+
+            threading.Thread(target=encerrar_e_fechar, daemon=True).start()
+            return False  # não fecha ainda: o aviso fica visível
+
+        try:
+            janela_app.events.closing += ao_clicar_x
+        except Exception:
+            pass
+        try:
+            webview.start(gui="edgechromium" if os.name == "nt" else None,
+                          icon=str(icone) if icone.exists() else None)
+        except Exception:
+            registrar("edgechromium falhou; tentando gui padrão do pywebview")
+            webview.start(icon=str(icone) if icone.exists() else None)
         return "pywebview"
     except Exception as e:
-        registrar(f"janela pywebview falhou ({e!r}); tentando modo app")
+        import traceback
+        registrar("janela pywebview falhou; tentando modo app\n"
+                  + traceback.format_exc())
     # fallback 1: Edge/Chrome --app (janela de aplicativo, sem abas)
     candidatos = []
     if os.name == "nt":
@@ -3641,17 +3798,37 @@ def abrir_janela_app(url):
         if exe and Path(exe).exists():
             try:
                 perfil = DATA / "janela-app"
-                subprocess.Popen(
+                processo = subprocess.Popen(
                     [str(exe), f"--app={url}", f"--user-data-dir={perfil}",
                      "--window-size=1280,820"],
                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                     **_SEM_CONSOLE)
                 registrar(f"fallback modo app: {exe}")
+                # ESPERA a janela fechar: retornar na hora derrubava o
+                # servidor (ERR_CONNECTION_REFUSED no localhost).
+                processo.wait()
+                if ao_encerrar:
+                    ao_encerrar()
                 return "modo-app"
             except Exception as e:
                 registrar(f"modo app falhou em {exe}: {e!r}")
     registrar("fallback final: navegador externo")
     webbrowser.open(url)
+    # servidor fica de pé até a pessoa encerrar nesta caixinha
+    try:
+        import tkinter as tk
+        janela = tk.Tk()
+        janela.title("Karaokê da Galera")
+        janela.configure(bg="#0a1128")
+        tk.Label(janela, text="Karaokê rodando no navegador.\n"
+                              "Feche esta janelinha para encerrar o servidor.",
+                 bg="#0a1128", fg="#ffffff",
+                 font=("Segoe UI", 12)).pack(padx=28, pady=22)
+        janela.mainloop()
+    except Exception:
+        pass
+    if ao_encerrar:
+        ao_encerrar()
     return "navegador"
 
 
@@ -3678,7 +3855,21 @@ def main():
         garantir_recordes(conta)
     carregar_palco()
     migrar_media_antiga()
-    servidor = ThreadingHTTPServer(("0.0.0.0", args.porta), Manipulador)
+    try:
+        servidor = ThreadingHTTPServer(("0.0.0.0", args.porta), Manipulador)
+    except OSError as e:
+        _registrar_janela(f"servidor não subiu na porta {args.porta}: {e!r}")
+        if esperar_servidor(args.porta, timeout=3):
+            # já tem um servidor nosso de pé (abertura anterior)
+            if args.abrir:
+                abrir_janela_app(f"http://localhost:{args.porta}/")
+            return
+        _aviso_erro_amigavel(
+            "Não consegui subir o servidor do Karaokê "
+            f"(porta {args.porta} ocupada ou bloqueada).\n\n"
+            "Feche outras aberturas do Karaokê e tente de novo. "
+            "Detalhes em data/janela.log.")
+        return
     _servidor = servidor
     ip = ip_local()
     print("=" * 60)
@@ -3694,10 +3885,26 @@ def main():
         # servidor em segundo plano; a janela do app é a tela principal.
         # Fechar a janela encerra o servidor (convidados caem junto).
         threading.Thread(target=servidor.serve_forever, daemon=True).start()
-        try:
-            abrir_janela_app(f"http://localhost:{args.porta}/")
-        finally:
+        encerrado = threading.Event()
+
+        def encerrar_servidor():
+            if encerrado.is_set():
+                return
+            encerrado.set()
             servidor.shutdown()
+            servidor.server_close()
+
+        if not esperar_servidor(args.porta):
+            _aviso_erro_amigavel(
+                "O servidor do Karaokê não respondeu a tempo.\n\n"
+                "Tente abrir de novo; detalhes em data/janela.log.")
+            encerrar_servidor()
+            return
+        try:
+            abrir_janela_app(f"http://localhost:{args.porta}/",
+                             ao_encerrar=encerrar_servidor)
+        finally:
+            encerrar_servidor()
         return
     try:
         servidor.serve_forever()
