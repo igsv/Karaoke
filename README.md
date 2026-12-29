@@ -8,6 +8,25 @@ YouTube — qualquer música pode virar karaokê na hora.
 
 > Projeto pessoal, para uso privado e caseiro.
 
+
+## Download (só pelo GitHub)
+
+Não há website. Para jogar:
+
+1. Abra a **Release mais recente** deste repositório
+   (`igsv/Karaoke` → Releases) e baixe
+   `karaoke-launcher-completo.zip`.
+2. Extraia e abra `iniciar-launcher.bat` (Windows). O pacote já traz
+   Python e ffmpeg embutidos; não precisa instalar nada.
+3. O launcher confere a Release mais recente do GitHub
+   (`manifest.json`) e, havendo versão nova, baixa só os arquivos
+   alterados. Dados da noite (`data/`) nunca são tocados.
+
+> Atenção: enquanto o repositório estiver **privado**, só quem tiver
+> acesso ao repo consegue baixar a Release e o launcher consegue
+> atualizar. Para um amigo sem acesso baixar, o repo precisa ficar
+> público ou o amigo precisa ser convidado como colaborador.
+
 ## Como funciona
 
 1. O host abre o jogo no PC (pelo launcher ou pelo pacote portable) e
@@ -88,7 +107,7 @@ No modelo do Clone Hero, há dois jeitos de jogar:
   ficam neste repositório, só o código).
 
 Mini atualizações internas de teste ficam invisíveis para o launcher;
-só a **versão publicada fechada** (ex.: 1.3.0) aparece para atualizar.
+só a **versão publicada fechada** (atual: **1.1.0**) aparece para atualizar.
 Os dados da noite (fila, histórico, contas, favoritas, recordes) nunca
 são tocados por atualização.
 
@@ -142,7 +161,7 @@ Karaoke/
 
 ## Versões
 
-Versionamento `X.Y.Z` (maior.menor.correção). Resumo — detalhe completo
+Versionamento do Igor `X.Y.Z`: X = versão definitiva, Y = patch publicado, Z = interno (reseta ao publicar). Atual publicada: **1.1.0** (2026-12-29). Resumo — detalhe completo
 em [`jogo/CHANGELOG.md`](jogo/CHANGELOG.md):
 
 - **1.0.0** — primeira versão local: busca, download, remoção de vocal,
@@ -164,7 +183,7 @@ em [`jogo/CHANGELOG.md`](jogo/CHANGELOG.md):
 
 - **É local, de propósito:** o host roda no PC e a galera entra pela
   rede de casa. Abrir sala online é ideia futura, ainda não existe —
-  o site/navegador é só vitrine de download do launcher/portable.
+  o download é só pelo GitHub (Release deste repositório); não há mais website/vitrine.
 - **A conta mora no PC do host** nesta fase: trocou de casa/host, as
   favoritas não acompanham. Servidor de contas global fica para depois.
 - A qualidade da remoção de vocal varia com a mixagem da música; sem

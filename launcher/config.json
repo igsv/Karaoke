@@ -1,1 +1,6 @@
-{"fonte":{"_comentario":"Fonte de atualizações: releases do GitHub igsv/Karaoke. O launcher lê o manifest.json da release mais recente e baixa só os arquivos que mudaram. Também aceita {\"tipo\": \"local\", \"pasta\": \"../karaoke-releases\"} ou {\"tipo\": \"http\", \"url\": \"https://exemplo.com/karaoke\"}.","repositorio":"igsv/Karaoke","tipo":"github"}}
+{
+  "fonte": {
+    "tipo": "github",
+    "repositorio": "igsv/Karaoke"
+  }
+}

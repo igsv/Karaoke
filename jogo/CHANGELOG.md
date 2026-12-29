@@ -1,16 +1,258 @@
 # Changelog — Karaokê da Galera
 
 Registro de tudo que foi feito em cada versão, para podermos voltar
-(rollback) se algo quebrar. Versionamento `X.Y.Z` (maior.menor.correção).
+(rollback) se algo quebrar. Versionamento `X.Y.Z` (correção do Igor,
+2026-12-24): **X** = versão definitiva do jogo (estamos na **1**),
+**Y** = patch oficial/build publicado (agora **1**), **Z** = número
+interno de trabalho (agora **0**, resetado ao publicar). Versão
+publicada: **1.1.0** (2026-12-29). Registros
+anteriores (1.1.0/1.2.0/1.3.0 etc.) são do esquema antigo, mantidos
+como histórico.
 
 Como fazer rollback:
-- Versões publicadas: usar a release anterior no GitHub.
+- Versão oficial (servidor): pedir ao Muse para restaurar a versão
+  anterior do espaço "Karaokê da Galera" (as versões ficam salvas).
 - Versão local: usar o zip da versão anterior
   (`karaoke-local-X.Y.Z.zip`); os dados da noite ficam em `data/`
   (fila e histórico) e não são apagados ao trocar de versão.
 
-## Em andamento — rumo à próxima release (2026-12-23)
+## 1.1.0 — publicado 2026-12-29 (distribuição só pelo GitHub)
 
+- Igor abandonou o website/vitrine: download é só pelo GitHub
+  (`igsv/Karaoke`). A pessoa baixa o launcher (pacote completo na
+  Release) e o launcher confere/baixa atualizações da Release mais
+  recente (`manifest.json` + assets achatados), só arquivos alterados
+  por sha256, com backup/rollback e `data/` intocado.
+- `config.json` do launcher agora aponta para
+  `{"tipo": "github", "repositorio": "igsv/Karaoke"}`.
+- Versão alinhada: trabalho interno 1.0.5 virou patch publicado
+  **1.1.0** (Y sobe, Z reseta); o 1.3.0 antigo do pacote era do
+  esquema anterior e foi aposentado.
+- Rollback: Release anterior no GitHub / backup `.launcher/backup`
+  do launcher; dados da noite em `data/` não são apagados.
+
+## Histórico — versão de trabalho 1.0.5 (2026-12-23/24), publicada como 1.1.0
+
+- Correções do teste real + letras candidatas + disclaimer (pedidos
+  do Igor, 2026-12-24, "arruma tudo isso daí"):
+  - **Título sujo não quebra mais letra/capa**: separação
+    artista/música aceita `-`, `–`, `—`, `·`, `•` e `|`, limpa
+    sufixos entre parênteses/colchetes e trecho de ruído depois de
+    `|` (official video/lyrics/clipe/ao vivo/remaster...), limpa o
+    canal (`- Topic`, VEVO) e a busca tenta combinações
+    (artista+música, canal como artista, só música, título original
+    como reserva) ranqueando por artista/música/duração. Capa no
+    iTunes agora busca por música (`entity=song`) antes de álbum —
+    por álbum, Fresno/Pitty voltavam vazios e Audioslave trazia capa
+    de cover. Mini teste real refeito: Fresno "We'll Fight Together"
+    e Audioslave "Like a Stone | Lyrics" baixaram com letra
+    sincronizada, candidatas e `capa.jpg` salvos.
+  - **Até 5 letras candidatas por música**: guardadas ranqueadas na
+    biblioteca (meta.json da pastinha), melhor já aplicada; no
+    **Trocar letra** do palco/host dá pra mudar na hora, sem baixar
+    de novo, vendo artista/música/álbum/duração de cada uma; a
+    escolha fica salva (`letra.lrc` + meta). Busca manual continua
+    existindo e a escolhida entra como candidata.
+  - **Reuso silencioso completa o que faltou**: música já baixada
+    que voltou sem letra/candidatas/capa/escala completa em segundo
+    plano pelo trabalhador, sem rebaixar o áudio e sem avisar o
+    jogador (uma nova tentativa depois de um tempo se não achar).
+  - **Trabalhador resiliente**: exceção numa música marca erro nela
+    e segue para a próxima; `_processando` sempre liberado
+    (finally) e reacorda se entrar trabalho ao encerrar; salvar
+    fila/histórico/sessão/contas/meta nunca levanta exceção — disco
+    cheio/erro de escrita não derruba mais o trabalhador.
+  - **Disclaimer discreto**: resultado de busca ao vivo/live avisa
+    que a letra pode não sincronizar (no show cantam diferente) e
+    que tirar a voz nem sempre sai perfeito (qualidade varia com a
+    mixagem, backing pode sobrar, voz pode vazar); mesmo aviso no
+    Como jogar e no README. Sem travar nada.
+  - Testes: suíte nova `testar_titulo_sujo.py` (títulos do teste
+    real, candidatas/troca salva, reuso completando, trabalhador
+    sobrevivendo a exceção e a erro de escrita) + suítes existentes
+    todas passando.
+
+- Música já baixada entra em silêncio (regra do Igor, 2026-12-24):
+  pediu uma música que já está na biblioteca, o programa pega a já
+  baixada e lança na fila **já pronta**, sem avisar o jogador, sem
+  baixar de novo e sem pasta duplicada — em todos os caminhos de
+  entrada (busca, favorita, setlist, histórico), que passam pelo
+  mesmo ponto de preparação. Testado (estado pronto imediato, zero
+  download novo).
+- Microfone com detecção automática, medição de latência e
+  autorregulação (pedidos do Igor, 2026-12-24): retorno de mic no
+  host/palco desprendido — voz sai na caixa junto com a música, Web
+  Audio com latência mínima e processamentos que atrasam desligados;
+  botão ligar/desligar, mudo rápido, volume, eco/reverb leve opcional
+  desligado por padrão, aviso de microfonia. **Detecção automática**:
+  enumera entradas, escolhe o melhor candidato evitando
+  virtuais/loopback, mostra dispositivo + medidor VU ao vivo, avisa
+  sem microfone/permissão negada sem quebrar, detecta
+  troca/remoção e reconecta no padrão; troca manual se houver mais
+  de um. **Medição automática de latência**: estima o atraso digital
+  em ms (outputLatency/baseLatency + faixa), leitura
+  ótimo/perceptível/alto e dicas quando alto; sem promessa de zero
+  delay nem de medir o acústico caixa→mic; navegador sem exposição
+  mostra "não foi possível medir neste navegador". **Autorregulação
+  on-demand** (princípio do Igor: jogador não pode ter esse tipo de
+  problema): monitora continuamente e reajusta sozinho — buffer
+  menor, processamentos desligados, troca pra dispositivo melhor —
+  só com avisinho discreto. Jogador só liga e canta. Print 23 em
+  `prints-karaoke/`.
+- Launcher: data da última versão + atraso em vermelho (pedido do
+  Igor, 2026-12-24): do lado da versão, a data de publicação
+  (`publicado_em` do manifesto, gravado pelo `publicar.py`); atrasado
+  mostra em vermelho embaixo há quanto tempo (meses, semanas e
+  dias). Jogar na antiga continua possível, mas clicando em Jogar
+  atrasado abre aviso claro do que a nova acrescenta e por que a
+  antiga é ruim, com **Continuar mesmo assim / Atualizar /
+  Cancelar**. Manifesto antigo sem data não quebra (só não mostra).
+  Cálculo testado; mockup 22 em `prints-karaoke/`.
+- Palco desprendido pra TV + voz sempre mutada (ideias do Igor,
+  2026-12-24): botão **"🪟 Desprender palco"** no host abre só o
+  recorte do palco em janela separada (`/palco`), pronta pra arrastar
+  pra TV e dar fullscreen; na principal fica o setup (fila, QR,
+  volumes, pausa, skip, painel) comandando a desprendida, sincronizada
+  (música, letra, contagem de 10s, barrinha de votação, volumes pelo
+  servidor). **Áudio num lugar só: a janela desprendida toca, a
+  principal só comanda** (heartbeat do motor sincroniza
+  fase/posição/contagem; desprender no meio ou fechar a desprendida
+  adota de onde estava, principal retoma em ~6s). Tela inicial da
+  desprendida pede o toque pra fullscreen + som (regra do navegador).
+  **Voz principal obrigatoriamente mutada** ao carregar qualquer
+  música (volume do vocal começa em 0 sempre; host pode subir
+  naquela música, a próxima volta mutada); backing vocal mantém o
+  comportamento atual (começa em 100), documentado. Print 21 palco
+  desprendido em `prints-karaoke/`.
+- Votação no palco + fullscreen pra sempre (pedidos do Igor,
+  2026-12-24): com votação aberta, uma **barrinha pequenininha
+  embaixo no palco** (sem pegar a letra) mostra votos
+  atuais/necessários (60% arredondando para cima) com mini-progresso;
+  sem votação, some. **Fullscreen**: botão no palco, um clique inicial
+  do host liga (regra do navegador) e ele **se mantém de música para
+  música, inclusive na contagem de 10s**, sem voltar a mostrar
+  configurações; controles aparecem só ao mexer mouse/toque e somem
+  sozinhos (cursor some junto); se o navegador sair (Esc), botão
+  discreto "Voltar à tela cheia". Print 20 palco em fullscreen com a
+  barrinha e sem controles em `prints-karaoke/`.
+- Palco automático + vote skip 60% (decisões do Igor, 2026-12-24):
+  **saiu o botão "Cantar no palco"** da fila (e o ▶ Cantar/⏹ do palco).
+  Enquanto houver música na fila, acabou uma começa a **contagem de
+  10 segundos** no palco com **capa e nome da próxima** ("a seguir",
+  quem pediu, barra da contagem) e, zerando, **play sozinho**, em
+  sequência. Primeira da noite entra pela mesma contagem quando ficar
+  pronta; próxima ainda baixando/separando: a tela espera mostrando o
+  estado e a contagem só começa pronta, sem travar a noite (música
+  com erro avança para a seguinte). **Pausa**: host e moderadores têm
+  ⏸ Pausar/▶ Retomar (`POST /api/palco/pausar`, estado no servidor),
+  congelando música e contagem; moderador comanda pelo celular sem
+  tocar áudio nele (áudio/contagem só na tela do host). Fim natural
+  conta nos recordes e avança sozinho (`POST /api/palco/avancar`, sem
+  marcar pulada). Som bloqueado pelo navegador: a tela pede um toque
+  no host para liberar, sem travar. **Vote skip**: botão de votar
+  visível para quem está na sessão durante a música do palco,
+  mostrando votos atuais e necessários; aprovação sempre com **60%
+  dos presentes arredondando para cima** (3=2, 4=3, 5=3, 6=4, 10=6),
+  substituindo a maioria simples; moderador/host seguem pulando
+  direto, e ao pular entra a contagem da próxima. Prints 18 contagem
+  com capa/nome e 19 moderador no celular (pausa, votar/pular,
+  shuffle, remover) em `prints-karaoke/`.
+- Setlists + importação + shuffle + download em segundo plano + capa
+  na fila (ideia do Igor, 2026-12-24): além de favoritar, o usuário
+  cria **pastinhas nomeadas** na conta (📂 Minhas setlists, ex.:
+  "músicas do rolê de Natal"), guardando músicas da busca, das
+  favoritas ou da fila com o botão **＋ Setlist** — só a referência
+  (video_id/título/canal/duração/thumbnail), **criar a pasta não baixa
+  nada**. Criar/renomear/apagar pasta e tirar música, tudo pensado pro
+  celular; nome repetido na mesma conta é recusado. Na criação da
+  sala, o host tem a opção **"permitir importação de setlist"** (junto
+  de código/QR, limite de pessoas e arquivos): ligada, aparece no
+  celular o **⬆️ Importar pra sala**, que sobe a setlist inteira pra
+  fila no nome de quem importou, respeitando limite de pessoas e
+  modo de arquivos/limite de GB da sala; desligada, o servidor recusa
+  (403) mesmo chamando a API na mão. **Shuffle**: host e moderadores
+  embaralham a fila (🔀) pra misturar as setlists de todo mundo — só
+  as que ainda não tocaram; a do palco e as anteriores não se mexem,
+  e comum recebe 403. **Download em segundo plano pra sempre**: um
+  trabalhador só (não pesa), priorizando sempre as **próximas duas**
+  da fila (selo ⬇️ engatilhando; temporária excluída dentro da janela
+  rebaixa sozinha, e a regra temporária protege palco + próximas
+  duas) e continuando o resto inclusive enquanto a música da vez
+  toca; acorda ao pedir/importar/embaralhar/trocar o palco e a cada
+  consulta da fila. **Capa na miniatura da fila**: capa baixada
+  (`capa.jpg`)/arte do iTunes primeiro, thumbnail do vídeo como
+  reserva, placeholder 🎵 sem quebrar o layout, no celular e no host.
+  "Como jogar", README e tabela de regras atualizados. Teste novo
+  `testar_setlists.py` (sala sem/com permissão, shuffle por
+  comum/moderador/host, ordem de download priorizando as próximas
+  duas, capa na fila) e prints 15 setlists no celular, 16
+  importar/shuffle, 17 fila com capas em `prints-karaoke/`.
+
+- Fila sem picotar + fundo do palco + loading + registro (pedidos do
+  Igor, 2026-12-24, depois de ver os prints): item da fila reorganizado
+  — selos (#posição, tocando agora, a seguir) numa linha que quebra,
+  título da música inteiro em linha própria (sem reticências nem
+  espremer, mesmo título bem comprido), pedido por/escala/estado
+  legíveis embaixo e botões numa linha separada abaixo do texto
+  (⭐ favorita, ▶ Cantar no palco, Apagar/Remover), bom no celular
+  (~390px) e no host. O botão Cantar virou "▶ Cantar no palco" e só
+  aparece para quem comanda o palco (host/moderador, campo
+  `pode_cantar` na API da fila) em música pronta/preparável — convidado
+  comum não vê mais esse botão. Contador de ocupação corrigido: só o
+  dono da sessão fica fora da conta (antes todo mundo marcado
+  "anfitriao" ficava fora e aparecia 0/20 com gente no painel; agora
+  Leo+Ana = 2/20). Fundo do palco com imagem da música: capa do álbum
+  salva na biblioteca (`capa.jpg`/`capa.png`, campo `fundo` na API)
+  primeiro, sem capa a arte buscada (iTunes), sem arte a thumbnail do
+  vídeo original, sem nada o fundo escuro atual — desfocado/escurecido
+  atrás da letra, com o controle Fundo funcionando e imagem quebrada
+  caindo para a próxima reserva; trocar o fundo na mão atualiza a capa
+  salva. Tela de loading ("loadzinho"): equalizador animado azul-marinho
+  ao abrir o jogo, ao entrar na sessão (digitar o código/logar, nunca
+  no heartbeat) e ao carregar música no palco, sempre com prazo máximo
+  para sumir sozinha e nunca travar a tela; na fila, música
+  baixando/separando mostra spinner + barrinha de progresso. Registro
+  de usuários refeito pensando no celular: abas claras Entrar/Criar
+  conta no cartão Minha conta, campos grandes (52px), botão principal
+  de largura total fácil de tocar, dica do que fazer em cada aba e
+  erro amigável na própria tela (usuário já existe, senha não confere,
+  senha curta) sem alert — conta continua morando no host, sem
+  recuperação de senha e sem conta online (online é fase 2.0).
+  Prints novos em `prints-karaoke/`: 10 fila celular, 11 fila host,
+  12 palco tocando com fundo, 13 loading, 14 registro no celular.
+
+- Música de fundo no menu, estilo Clone Hero (pedido do Igor,
+  2026-12-24): ao entrar no jogo, a tela do host olha as músicas já
+  baixadas na biblioteca (`Documentos/Músicas Karaokê/`) e deixa uma
+  tocando baixinho (volume 25%), embaralhada, passando para a próxima
+  ao terminar, enquanto a galera está no menu/lobby. Instrumental é o
+  preferido; se a pastinha só tiver original/vocal, toca o que existir.
+  Pausa ao entrar no palco (carregar/cantar), ao tocar prévia e volta
+  ao sair do palco (terminar, parar ou pular sem próxima). Botão
+  discreto 🔊/🔇 "Música do menu" no topo, preferência salva no
+  navegador (`karaoke-menu-musica-mudo`). Sem nenhuma música baixada:
+  silêncio total, sem erro e sem botão. Só na tela do host — celular
+  de convidado não toca (senão cada um vira uma caixa de som). Respeita
+  o autoplay do navegador: só começa após a primeira interação na
+  página; se bloquear, tenta de novo na próxima, sem travar nada.
+  Backend: `GET /api/menu-musica` lista as tocáveis da biblioteca e
+  `GET /api/menu-musica/audio?pasta=…&arquivo=…` serve com Range,
+  validando que o caminho está dentro da pasta de músicas (fora =
+  403). Linha nova no "Como jogar" e seção no README. Correção de
+  versionamento do Igor registrada acima: estamos na **1.0.5**.
+
+- Pacote completo do launcher (pedido do Igor, 2026-12-23):
+  `karaoke-launcher-completo.zip` (~95 MB) com tudo embutido — launcher,
+  Python embutido (agora também com tkinter/tcl, que a janelinha do
+  launcher precisa e o Python embutido do portable não trazia), ffmpeg
+  embutido e o jogo já instalado em `jogo/` (estado inicial 1.3.0 em
+  `.launcher/instalado.json`). É baixar, descompactar e clicar em
+  `iniciar-launcher.bat`: **não precisa instalar Python nem nada** (o
+  aviso de "precisa de Python 3.10+" do site deixa de valer). O
+  `config.json` do pacote já aponta para o GitHub do Igor
+  (`igsv/Karaoke`). Sem `data/`, sem músicas, sem dados de teste.
+  Download grande por causa dos binários (ffmpeg principalmente);
+  Windows real ainda não testado — quem confirma é o Igor no PC dele.
 - Seção "❓ Como jogar" (pedido do Igor, 2026-12-23): guia completo
   dentro do próprio jogo (`static/index.html`, botão no topo da página
   e atalho no launcher — botão na janelinha e comando `como-jogar`),
@@ -139,7 +381,7 @@ Como fazer rollback:
     duplicado recusado, senha errada recusada, favoritar, favorita na fila,
     persistência após reiniciar o servidor, login pelo launcher e patch
     notes do manifesto. Janela gráfica/Windows real seguem sem teste aqui.
-- Launcher no modelo do Clone Hero (`launcher/`):
+- Launcher no modelo do Clone Hero (`~/workspace/karaoke-launcher/`):
   baixa-se uma única vez; ao abrir, confere a versão publicada, avisa
   "seu jogo está desatualizado, deseja atualizar?" e baixa só os arquivos
   que mudaram (hash sha256 por arquivo, manifesto JSON), com verificação
@@ -147,8 +389,9 @@ Como fazer rollback:
   continua existindo para quem preferir rodar sem launcher.
 - Novo desenho de distribuição: o site/link vira vitrine de download; a
   fonte de atualizações é configurável (`config.json`), começando na pasta
-  de releases local (release inicial 1.3.0 já publicada nela) e
-  pré-montada para migrar para o GitHub sem baixar launcher novo.
+  de releases do servidor do Muse (`~/workspace/karaoke-releases/`,
+  release inicial 1.3.0 já publicada nela) e pré-montada para migrar para
+  o GitHub do Igor sem baixar launcher novo.
 - Fluxo de versões: mini atualizações internas de teste (ex.: 1.2.1 …
   1.2.19) ficam fora do manifesto público (`publicar.py --interna`); só a
   versão fechada e aprovada (ex.: 1.3.0/1.3.1) é publicada e enxergada
@@ -194,7 +437,7 @@ Como fazer rollback:
 
 ## 1.1.0 — 2026-12-23
 
-- Versão oficial passa a ser a do servidor (vitrine); a local é
+- Versão oficial passa a ser a do servidor (espaço no Muse); a local é
   o pacote para rodar no PC em casa, baixável a partir da oficial.
 - Telinha inicial na oficial com três botões: Criar sessão, Como usar
   e, embaixo, Baixar versão local. Selo de versão na tela inicial.

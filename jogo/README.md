@@ -18,6 +18,10 @@ letra sincronizada e a arte do álbum, e monta o palco na tela.
 **No Windows, nada para instalar** 🎉 Este pacote é *portable*: já vem com o
 Python embutido (pasta `python/`, com as dependências) e o ffmpeg embutido
 (pasta `ffmpeg/`). É só descompactar e dar dois cliques no `iniciar.bat`.
+O caminho recomendado é o **pacote completo do launcher**
+(`karaoke-launcher-completo.zip`, ~95 MB): launcher + Python + ffmpeg +
+jogo já instalado, tudo embutido, sem instalar Python nem nada — ele ainda
+confere e baixa as atualizações sozinho.
 
 Para que serve cada um, em resumo:
 
@@ -81,10 +85,29 @@ O nome do aparelho vem do navegador: Android costuma expor o modelo
 (ex.: SM-S911B); iPhone não expõe, então aparece "iPhone · Safari" e afins,
 sem inventar modelo.
 
-**Voto para pular:** com uma música tocando, quem está na sessão vota pelo
-celular no botão **⏭️ Votar para pular**; atingindo a **maioria dos
-presentes**, pula para a próxima (o palco do PC segue sozinho). Moderador e
-host têm o botão **⏭️ Pular agora** e pulam à força quando quiserem.
+**Shuffle da fila:** host e moderadores têm o botão **🔀 Embaralhar a
+fila** — mistura só as músicas que ainda não tocaram (a do palco e as
+anteriores não se mexem), perfeito para misturar as setlists de todo
+mundo. Usuário comum não embaralha (validado no servidor).
+
+**Palco automático, sem botão Cantar:** enquanto houver música na fila,
+acabou uma começa a **contagem de 10 segundos** no palco mostrando a
+**capa e o nome da próxima** (“a seguir”) e, zerando, **play sozinho** —
+em sequência, sem ninguém apertar nada. A primeira da noite entra pela
+mesma contagem quando ficar pronta; se a próxima ainda estiver
+baixando/separando, a tela espera mostrando o estado e a contagem só
+começa quando ela estiver pronta (sem travar a noite; música com erro é
+pulada para a seguinte). **Host e moderadores** têm **⏸ Pausar/▶
+Retomar** no palco — a pausa congela a música e também a contagem, e o
+moderador comanda pelo celular sem tocar áudio nele.
+
+**Voto para pular:** durante a música do palco, quem está na sessão vê o
+botão **⏭️ Votar para pular** no celular, com quantos votos já tem e
+quantos precisa. Aprovação sempre com **60% dos presentes, arredondando
+para cima** (3 presentes = 2 votos, 4 = 3, 5 = 3, 6 = 4, 10 = 6) —
+substitui a maioria simples anterior. Aprovou, pula e entra a contagem
+da próxima do mesmo jeito. Moderador e host têm **⏭️ Pular agora** e
+pulam direto, sem votação.
 
 Se o QR code não abrir no celular, confira:
 - celular e PC estão no mesmo Wi-Fi (não vale dados móveis);
@@ -92,15 +115,36 @@ Se o QR code não abrir no celular, confira:
   **rede privada**;
 - o endereço também aparece escrito embaixo do QR code, dá para digitar na mão.
 
+## Música de fundo no menu 🎧
+
+Igual ao Clone Hero: ao entrar no jogo, a tela do host olha as músicas já
+baixadas na biblioteca (`Documentos/Músicas Karaokê/`) e deixa uma tocando
+baixinho, embaralhada e passando para a próxima ao terminar, enquanto a
+galera está no menu/lobby. O instrumental é o preferido; se a pastinha só
+tiver o original ou o vocal, toca o que existir. Ela **pausa ao entrar no
+palco** (ou ao tocar uma prévia) e **volta ao sair dele**. O botão
+**🔊/🔇 Música do menu** no topo muta/desmuta, com a preferência salva no
+navegador. Sem nenhuma música baixada: silêncio total, sem erro. Só toca na
+tela do host (senão cada celular viraria uma caixa de som) e, como o
+navegador só libera som depois de um clique/toque na página, começa na
+primeira interação.
+
 ## Como funciona a noite
 
 1. Alguém busca a música (botão **▶ Prévia** toca uns segundos do meio dela
    para confirmar se é a certa) e clica em **Adicionar**.
-2. A música entra na fila e é processada em ordem: **baixando → separando o
-   vocal → detectando a escala → pronto**. Enquanto uma processa, a galera
-   continua pedindo e cantando as que já estão prontas.
-3. Quando estiver **✅ pronto**, clique em **🎤 Cantar**: abre o palco com a
-   arte do álbum de fundo e a letra rolando, linha atual destacada.
+2. A música entra na fila e o jogo **baixa em segundo plano pra sempre**:
+   um trabalhador só (não pesa), processando **baixando → separando o
+   vocal → detectando a escala → pronto**, sempre priorizando as
+   **próximas duas da fila** — elas ficam engatilhadas para trocar sem
+   espera (selo **⬇️ engatilhando**) — e depois continua o resto,
+   inclusive enquanto a música da vez toca no palco. A miniatura de
+   cada item da fila é a **capa da música** (capa baixada na biblioteca /
+   arte do iTunes; sem capa, a thumbnail do vídeo; sem nada, um
+   placeholder 🎵).
+3. Ninguém clica em nada: quando a música da vez fica **✅ pronta** (ou a
+   anterior termina), o palco mostra a **contagem de 10s com capa e nome**
+   e toca sozinho, com a arte do álbum de fundo e a letra rolando.
 4. Controles do palco:
    - **Instrumental / Voz original / Backing vocal**: volume de cada parte.
      Deixe a voz original em 0 para cantar por cima; suba um pouco se a
@@ -108,10 +152,62 @@ Se o QR code não abrir no celular, confira:
    - **Letra / Fundo**: tamanho do texto e escurecimento do fundo.
    - **−0,5s / +0,5s** ou **clicar na linha** que está sendo cantada:
      ajuste de sincronia da letra.
-   - **Trocar letra / Trocar fundo**: escolher outra letra (LRCLib) ou outra
-     arte (iTunes) se a automática não for a certa.
-   - **⛶ Tela cheia**: perfeito com o PC ligado na TV pelo HDMI. Os
-     controles somem sozinhos; mexa o mouse para eles voltarem.
+   - **Trocar letra / Trocar fundo**: o jogo guarda **até 5 letras
+     candidatas** por música (ranqueadas, a melhor já aplicada) e no
+     palco/host dá pra trocar entre elas **na hora, sem baixar de
+     novo**, vendo a fonte de cada uma (artista/música/álbum/duração);
+     a escolha fica salva na música. Também dá pra buscar outra letra
+     (LRCLib) ou outra arte (iTunes) se nenhuma for a certa.
+   - **Disclaimer**: música **ao vivo** pode não ter letra que
+     sincronize direito (no show cantam diferente toda hora) — o
+     resultado da busca avisa discretamente. E **tirar a voz nem
+     sempre sai perfeito**: a qualidade varia com a mixagem, pode
+     sobrar backing ou vazar um pouco da voz original.
+   - **🪟 Desprender palco (notebook + TV)**: o botão abre só o
+     recorte do palco numa janela separada (`/palco`) — arraste para a
+     TV e dê tela cheia nela; no notebook fica o setup (fila, QR,
+     volumes, pausa, skip, painel) comandando a janela da TV, tudo
+     sincronizado (mesma música, letra, contagem de 10s, barrinha de
+     votação). **O áudio toca só na janela desprendida** — a principal
+     não duplica o som; fechou a desprendida, a principal retoma o
+     palco em poucos segundos, de onde estava.
+   - **Voz principal sempre mutada**: ao carregar qualquer música, o
+     volume da voz original começa em **0**, obrigatoriamente. O host
+     pode subir naquela música; a próxima volta mutada. Backing vocal
+     começa em 100, como antes.
+   - **🎤 Retorno de microfone com detecção e autorregulação**:
+     botão no palco do host/janela desprendida faz a voz sair na
+     caixa junto com a música (Web Audio, `latencyHint` interativo,
+     echoCancellation/noiseSuppression/autoGainControl desligados
+     porque adicionam atraso). Ao ligar, o jogo **detecta os
+     dispositivos, escolhe o melhor candidato** (evitando
+     virtuais/loopback), mostra qual está usando e um **medidor VU**
+     ao vivo; troca manual, volume, eco/reverb leve opcional
+     (desligado por padrão) e mudo rápido. **Mede e mostra a
+     latência estimada em ms** (ótimo/perceptível/alto, com dicas) —
+     estimativa do caminho digital via `outputLatency`/`baseLatency`
+     e configurações da faixa, sem prometer zero delay nem medir o
+     atraso acústico caixa→microfone; sem exposição do navegador,
+     mostra "não foi possível medir neste navegador". E **se
+     autorregula sozinho e continuamente** (princípio do Igor:
+     consertar o mais automático possível, jogador não tem esse tipo
+     de problema): monitora a latência durante a noite e, se subir
+     ou o dispositivo degradar, reajusta on-demand sem pedir nada —
+     recria o caminho com buffer menor, garante processamentos que
+     atrasam desligados, troca pra dispositivo melhor — só com
+     avisinho discreto. Troca/remoção de dispositivo no meio da
+     noite tenta reconectar no padrão. Aviso de microfonia: fone ou
+     mic longe da caixa.
+   - **Barrinha de votação**: quando alguém vota para pular, uma
+     barrinha pequenininha aparece embaixo no palco, sem pegar a
+     letra, com votos atuais/necessários (60% dos presentes); sem
+     votação aberta, ela some.
+   - **⛶ Tela cheia pra sempre**: um clique do host liga o fullscreen
+     (o navegador exige esse gesto inicial) e ele se mantém de música
+     para música, inclusive na contagem da próxima, sem voltar a
+     mostrar configurações. Controles só ao mexer o mouse/toque, e
+     somem sozinhos; se o navegador sair do fullscreen, aparece um
+     botão discreto para voltar. Perfeito com o PC ligado na TV.
 5. A **escala da música** (ex.: "Lá menor") aparece na fila e no palco —
    útil para ajustar um Auto-Tune no seu programa de áudio, se você usar um.
 
@@ -160,7 +256,7 @@ pessoa ou música, ver tudo **organizado por sessão** (cada sessão com seu có
 histórico de volta para a fila, e o dono da festa (quem está no PC) pode
 **limpar** o histórico. O histórico sobrevive a fechar e abrir o programa.
 
-## Conta e favoritas ⭐
+## Conta, favoritas e setlists ⭐📂
 
 Na seção **👤 Minha conta** dá para criar uma conta rapidinho: **usuário
 único** (qualquer caractere vale, não pode repetir) + **senha**. Logado,
@@ -169,6 +265,19 @@ em **⭐ Minhas favoritas** — numa sessão, é só clicar em **Adicionar à
 fila** e ela entra direto, sem pesquisar de novo. Quem está logado aparece
 na sessão com o nome da conta, e o painel do host mostra a conta ligada a
 cada participante.
+
+Além das favoritas, dá para criar **setlists**: pastinhas com nome
+(ex.: “músicas do rolê de Natal”) em **📂 Minhas setlists**, guardando
+músicas da busca, das favoritas ou da fila com o botão **＋ Setlist**.
+A pasta guarda só a referência da música — **criar a setlist não baixa
+nada**. No dia do rolê, se o host ligou **“permitir importação de
+setlist”** ao criar a sala (opção junto de código/QR, limite de pessoas
+e modo de arquivos), aparece no celular o botão **⬆️ Importar pra
+sala**: a pastinha inteira entra na fila no nome de quem importou,
+respeitando limite de pessoas e o modo de arquivos/limite de GB da
+sala, e já começa a baixar em segundo plano. Sem a opção ligada,
+ninguém importa. Dá para renomear e apagar a pasta; apagar a pasta não
+mexe nas músicas que já estão na fila.
 
 Nesta fase a conta mora **neste PC do host** (`data/contas.json`, senha
 guardada só como hash — nunca em texto puro) e **não há recuperação de
@@ -195,7 +304,7 @@ terminou — e o resto conta a partir daí.
 
 ## Onde ficam os arquivos
 
-- `data/contas.json` — contas (usuário, hash da senha, favoritas). Nunca é sobrescrito por atualização do launcher.
+- `data/contas.json` — contas (usuário, hash da senha, favoritas, setlists). Nunca é sobrescrito por atualização do launcher.
 - `data/recordes.json` — estatísticas/recordes por conta (sessões criadas, visitantes, cantadas, pico simultâneo etc.).
 - `data/fila.json` — a fila salva (sobrevive a fechar e abrir o programa).
 - `data/historico.json` — o histórico de músicas pedidas (quem, quando, sessão, estado, tocada ou não).
@@ -250,8 +359,10 @@ favoritas.
   YouTube muda as regras de vez em quando; atualizar o yt-dlp costuma
   resolver: `.venv\Scripts\python.exe -m pip install -U yt-dlp`
   (Mac/Linux: `.venv/bin/python -m pip install -U yt-dlp`).
-- **Letra errada ou sem letra** — use **Trocar letra** e ajuste artista/música
-  na busca. Nem toda música tem letra sincronizada no LRCLib.
+- **Letra errada ou sem letra** — use **Trocar letra**: primeiro tente
+  as candidatas já guardadas da música; se nenhuma servir, ajuste
+  artista/música na busca. Nem toda música tem letra sincronizada no
+  LRCLib, e versão ao vivo pode dessincronizar (cantam diferente no show).
 - **Vocal ainda aparece no instrumental** — é o limite da redução de centro;
   instale a IA (acima) para uma separação de verdade.
 - **Celular não abre o endereço** — mesmo Wi-Fi? Firewall do Windows liberou
@@ -268,15 +379,19 @@ favoritas.
 
 ## Versões
 
-Versionamento `X.Y.Z` (maior.menor.correção). A versão aparece na tela
-inicial e no nome do arquivo baixado (ex.: `karaoke-local-1.3.0.zip`).
+Versionamento `X.Y.Z` (correção do Igor, 2026-12-24): **X** é a versão
+definitiva do jogo (estamos na **1**), **Y** é o patch oficial/build
+publicado (agora **0** — tudo que publicar agora é 1.0) e **Z** é o número
+interno de trabalho (agora **5**). Ou seja, a versão atual de trabalho é
+**1.0.5**, e é ela que a tela do jogo mostra. Os registros 1.1.0/1.2.0/
+1.3.0 abaixo são do esquema anterior, mantidos como histórico.
 
 - **1.3.0** (2026-12-23) — usuários e permissões nas duas versões: fila
   inteira visível no celular com posição, "Tocando agora" e "A seguir";
   comum só apaga as próprias músicas, moderador e host apagam qualquer uma
   (validado no servidor); painel do host com quem está na sessão (apelido +
   aparelho, ex.: "S23 de Leo") e troca comum/moderador valendo na hora;
-  identidade persistente pelo celular; voto para pular por maioria dos
+  identidade persistente pelo celular; voto para pular com 60% dos
   presentes, com skip forçado de moderador/host.
 - **1.2.0** (2026-12-23) — tema novo nas duas versões (oficial e local):
   paleta escura em azul-marinho como padrão (saiu o vermelho/rosa),

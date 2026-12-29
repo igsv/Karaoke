@@ -11,13 +11,15 @@ sem launcher — os dois caminhos coexistem.
 
 ## Como usar (jogador)
 
-1. Baixe o pacote do launcher e descompacte numa pasta sua
+1. Baixe o **pacote completo** (`karaoke-launcher-completo.zip`, ~95 MB —
+   é grande por causa dos binários embutidos) e descompacte numa pasta sua
    (ex.: `C:\Karaoke da Galera`). Evite pastas protegidas do Windows.
 2. Dê dois cliques em **`iniciar-launcher.bat`** (Windows) ou rode
    **`./iniciar-launcher.sh`** (Linux/Mac).
-   - O pacote completo já traz **Python e ffmpeg embutidos** — não precisa
-     instalar nada. (Python: roda o programa. ffmpeg: baixa e separa a
-     música.)
+   - O pacote completo já traz **tudo embutido**: Python (com a janelinha
+     do launcher), ffmpeg e o jogo já instalado — **não precisa instalar
+     Python nem nada**, é baixar, descompactar e clicar. (Python: roda o
+     programa. ffmpeg: baixa e separa a música.)
 3. Na janelinha (tema escuro azul-marinho, igual ao app, nos moldes do
    Clone Hero mas bonita) você vê a versão instalada e a publicada, o
    botão **Atualizar** quando há versão nova e o botão **▶ Jogar**, que
@@ -67,13 +69,13 @@ pasta do launcher/
 
 ### Fonte de atualizações (`config.json`)
 
-O `config.json` deste repositório já aponta para o GitHub
-(`igsv/Karaoke`) — trocar a fonte é só editar o
+Começa apontando para a pasta de releases no servidor do Muse e já vem
+pré-montado para o GitHub do Igor — trocar a fonte é só editar o
 `config.json`, **sem baixar launcher novo**:
 
 ```json
 {"fonte": {"tipo": "local",  "pasta": "../karaoke-releases"}}
-{"fonte": {"tipo": "github", "repositorio": "igsv/Karaoke"}}
+{"fonte": {"tipo": "github", "repositorio": "USUARIO/REPOSITORIO"}}
 {"fonte": {"tipo": "http",   "url": "https://exemplo.com/karaoke"}}
 ```
 
@@ -144,3 +146,18 @@ aviso ao fechar, limite de gigas, pasta de músicas e migração do legado.
   exercitada de verdade quando o repositório do Igor existir.
 
 © 2026 Igor Gabriel de Souza Vieira
+
+
+## Data da versão e aviso de atraso
+
+Do ladinho da versão, a janela mostra a **data em que a última versão
+foi publicada** (campo `publicado_em` do manifesto, gravado pelo
+`publicar.py`). Se a instalada estiver atrasada, aparece em
+**vermelho, embaixo, há quanto tempo** você está atrasado — em meses,
+semanas e dias. Dá pra jogar na versão antiga, mas conscientemente:
+clicando em **Jogar** atrasado, abre um aviso deixando claro o que a
+versão nova acrescenta (patch notes) e por que jogar na antiga é ruim
+(sem as novidades, bugs já corrigidos, comportamento diferente do
+esperado), com três botões: **Continuar mesmo assim**, **Atualizar** e
+**Cancelar**. Manifesto antigo sem data não quebra nada: só não mostra
+data nem atraso.

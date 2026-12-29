@@ -50,6 +50,7 @@ import time
 import urllib.error
 import urllib.request
 import webbrowser
+from datetime import date, datetime
 from pathlib import Path
 
 NOME = "Karaokê da Galera"
@@ -73,6 +74,70 @@ def versao_tupla(v: str):
         digitos = "".join(c for c in p if c.isdigit())
         partes.append(int(digitos) if digitos else 0)
     return tuple(partes + [0] * (3 - len(partes)))
+
+
+def data_publicacao(manifesto):
+    """Data em que a versão publicada saiu (manifesto 'publicado_em').
+    Manifesto antigo sem data -> None (não mostra data nem atraso)."""
+    bruto = (manifesto or {}).get("publicado_em") or (manifesto or {}).get("data")
+    if not bruto:
+        return None
+    try:
+        return datetime.fromisoformat(str(bruto).replace("Z", "+00:00")).date()
+    except ValueError:
+        try:
+            return date.fromisoformat(str(bruto)[:10])
+        except ValueError:
+            return None
+
+
+def formatar_data(d):
+    return d.strftime("%d/%m/%Y") if d else ""
+
+
+def atraso_atualizacao(manifesto, hoje=None):
+    """Há quanto tempo a versão nova está publicada (a pessoa atrasada):
+    meses, semanas e dias corridos desde a publicação. None sem data."""
+    publicada = data_publicacao(manifesto)
+    if publicada is None:
+        return None
+    hoje = hoje or date.today()
+    total = max(0, (hoje - publicada).days)
+    # meses de calendário cheios, resto em semanas e dias
+    meses = (hoje.year - publicada.year) * 12 + (hoje.month - publicada.month)
+    ancora = publicada
+    for _ in range(max(0, meses)):
+        ano = ancora.year + (ancora.month == 12)
+        mes = 1 if ancora.month == 12 else ancora.month + 1
+        try:
+            ancora = ancora.replace(year=ano, month=mes)
+        except ValueError:  # ex.: 31/jan -> fev
+            ancora = ancora.replace(year=ano, month=mes, day=28)
+    if ancora > hoje:
+        meses -= 1
+        ano = ancora.year - (ancora.month == 1)
+        mes = 12 if ancora.month == 1 else ancora.month - 1
+        ancora = ancora.replace(year=ano, month=mes)
+    resto = max(0, (hoje - ancora).days)
+    return {"meses": max(0, meses), "semanas": resto // 7,
+            "dias": resto % 7, "total_dias": total,
+            "publicada_em": publicada}
+
+
+def texto_atraso(manifesto, hoje=None):
+    """'2 meses, 1 semana e 3 dias' (ou '' sem data/atraso)."""
+    a = atraso_atualizacao(manifesto, hoje)
+    if not a or a["total_dias"] == 0:
+        return ""
+    partes = []
+    for valor, singular, plural in ((a["meses"], "mês", "meses"),
+                                    (a["semanas"], "semana", "semanas"),
+                                    (a["dias"], "dia", "dias")):
+        if valor:
+            partes.append(f"{valor} {singular if valor == 1 else plural}")
+    if len(partes) > 1:
+        return ", ".join(partes[:-1]) + " e " + partes[-1]
+    return partes[0] if partes else ""
 
 
 def caminho_seguro(rel: str) -> Path:
@@ -501,7 +566,10 @@ def interface_grafica(launcher: Launcher):
 
     rotulo(esquerda, "🎤 " + NOME, 22, negrito=True).pack(anchor="w")
     rotulo_versoes = rotulo(esquerda, "", 11, SUAVE)
-    rotulo_versoes.pack(anchor="w", pady=(2, 14))
+    rotulo_versoes.pack(anchor="w", pady=(2, 2))
+    rotulo_atraso = rotulo(esquerda, "", 11, "#ff5a5a", negrito=True,
+                           wraplength=320, justify="left")
+    rotulo_atraso.pack(anchor="w", pady=(0, 12))
 
     # ---- conta
     caixa_conta = tk.Frame(esquerda, bg=CARTAO, padx=14, pady=12)
@@ -570,10 +638,21 @@ def interface_grafica(launcher: Launcher):
                     texto_notas.insert("end", f"• {item}\n", "item")
         texto_notas.config(state="disabled")
 
-    def mostrar_versoes(publicada="…"):
+    def mostrar_versoes(publicada="…", manifesto=None):
         instalada = launcher.versao_instalada() or "não instalado"
+        data_txt = formatar_data(data_publicacao(manifesto))
         rotulo_versoes.config(
-            text=f"Instalado: {instalada}   ·   Publicado: {publicada}")
+            text=f"Instalado: {instalada}   ·   Publicado: {publicada}"
+                 + (f" ({data_txt})" if data_txt else ""))
+        # atrasada: vermelho embaixo, há quanto tempo
+        tem = bool(manifesto and launcher.versao_instalada() and
+                   versao_tupla(manifesto.get("versao", "0")) >
+                   versao_tupla(launcher.versao_instalada()))
+        atraso = texto_atraso(manifesto) if tem else ""
+        rotulo_atraso.config(
+            text=(f"⚠ Você está atrasado há {atraso} na atualização."
+                  if atraso else
+                  ("⚠ Há uma versão mais nova publicada." if tem else "")))
 
     def mostrar_conta():
         salva = launcher.conta_salva()
@@ -625,7 +704,8 @@ def interface_grafica(launcher: Launcher):
                 mostrar_notas(instalado)
             return
         estado["manifesto"] = manifesto
-        mostrar_versoes(manifesto["versao"])
+        estado["tem_atualizacao"] = tem
+        mostrar_versoes(manifesto["versao"], manifesto)
         mostrar_notas(manifesto)
         if tem:
             btn_atualizar.config(state="normal")
@@ -650,7 +730,7 @@ def interface_grafica(launcher: Launcher):
         def trabalho():
             try:
                 launcher.atualizar(estado["manifesto"], progresso=progresso)
-                janela.after(0, lambda: (mostrar_versoes(estado["manifesto"]["versao"]),
+                janela.after(0, lambda: (mostrar_versoes(estado["manifesto"]["versao"], estado["manifesto"]),
                                          rotulo_status.config(text="Atualizado! Bora cantar 🎤")))
             except Exception as e:
                 janela.after(0, lambda: rotulo_status.config(
@@ -661,6 +741,56 @@ def interface_grafica(launcher: Launcher):
         threading.Thread(target=trabalho, daemon=True).start()
 
     def jogar():
+        manifesto = estado.get("manifesto")
+        if manifesto and estado.get("tem_atualizacao"):
+            # pode jogar na antiga, mas escolhendo conscientemente:
+            # aviso claro do que a nova traz e por que a antiga é ruim
+            atraso = texto_atraso(manifesto)
+            data_txt = formatar_data(data_publicacao(manifesto))
+            secoes = patch_notes_do_manifesto(manifesto)
+            novidades = secoes["novidades"] + secoes["alteradas"]
+            dialogo = tk.Toplevel(janela)
+            dialogo.title("Versão desatualizada")
+            dialogo.configure(bg=FUNDO)
+            dialogo.transient(janela)
+            dialogo.grab_set()
+            caixa = tk.Frame(dialogo, bg=FUNDO, padx=22, pady=18)
+            caixa.pack(fill="both", expand=True)
+            rotulo(caixa, "⚠ Você vai jogar numa versão antiga", 16,
+                   "#ff5a5a", negrito=True).pack(anchor="w")
+            texto = (f"Instalada: {launcher.versao_instalada() or '—'}   ·   "
+                     f"Publicada: {manifesto.get('versao', '?')}"
+                     + (f" em {data_txt}" if data_txt else "")
+                     + (f"\nVocê está atrasado há {atraso}." if atraso else "")
+                     + "\n\nO que a versão nova acrescenta:\n"
+                     + ("\n".join(f"• {n}" for n in novidades[:8])
+                        if novidades else "• Melhorias e correções do patch.")
+                     + "\n\nJogando na antiga você fica sem isso tudo, "
+                       "pode bater em bugs já corrigidos e a noite pode "
+                       "se comportar diferente do que a galera espera "
+                       "(regras, telas e comandos mudam entre versões). "
+                       "Atualizar baixa só os arquivos que mudaram e "
+                       "não mexe nas suas músicas, contas nem favoritas.")
+            rotulo(caixa, texto, 11, wraplength=520,
+                   justify="left").pack(anchor="w", pady=(10, 16))
+            linha = tk.Frame(caixa, bg=FUNDO)
+            linha.pack(anchor="e")
+
+            def continuar():
+                dialogo.destroy()
+                janela.destroy()
+                launcher.jogar()
+
+            def atualizar_e_ficar():
+                dialogo.destroy()
+                atualizar()
+
+            botao(linha, "Continuar mesmo assim", continuar).pack(
+                side="left", padx=(0, 8))
+            botao(linha, "Atualizar", atualizar_e_ficar,
+                  principal=True).pack(side="left", padx=(0, 8))
+            botao(linha, "Cancelar", dialogo.destroy).pack(side="left")
+            return
         janela.destroy()
         launcher.jogar()
 
@@ -718,6 +848,12 @@ def main():
         interface_grafica(launcher)
     elif args.comando == "status":
         manifesto, tem = launcher.verificar()
+        data_txt = formatar_data(data_publicacao(manifesto))
+        if data_txt:
+            print(f"Última versão publicada em {data_txt}.")
+        if tem and texto_atraso(manifesto):
+            print(f"Você está atrasado há {texto_atraso(manifesto)} "
+                  "na atualização.")
         print(f"Instalado: {launcher.versao_instalada() or 'não instalado'}")
         print(f"Publicado: {manifesto['versao']}")
         print("Há atualização disponível." if tem else "Já está na versão mais nova.")

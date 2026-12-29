@@ -12,6 +12,7 @@ import hashlib
 import hmac
 import io
 import json
+import math
 import secrets
 import os
 import random
@@ -23,6 +24,7 @@ import subprocess
 import sys
 import threading
 import time
+import unicodedata
 import urllib.parse
 import urllib.request
 import uuid
@@ -47,7 +49,9 @@ CONTAS_FILE = DATA / "contas.json"
 RECORDES_FILE = DATA / "recordes.json"
 PALCO_FILE = DATA / "palco.json"
 PORT_PADRAO = 8765
-VERSAO = "1.3.0"  # maior.menor.correção
+VERSAO = "1.1.0"  # X.Y.Z do Igor: X = versão definitiva do jogo (1),
+# Y = patch oficial/build publicado (0 — tudo que publicar agora é 1.0),
+# Z = número interno de trabalho (0 após publicar). Versão publicada: 1.1.0 (2026-12-29, distribuição só pelo GitHub).
 
 # pacote portable: ffmpeg embutido (pasta ffmpeg/) entra no PATH sozinho
 _ffmpeg_local = ROOT / "ffmpeg"
@@ -67,6 +71,15 @@ _contas_mtime = None
 _recordes = {}      # estatísticas/recordes por conta_id (data/recordes.json)
 _tocando_id = None  # música no palco agora (para voto de pular)
 _votos_pular = set()  # tokens que votaram para pular a música atual
+_pausado = False     # pausa do palco (host/moderador); congela a contagem
+# Palco desprendido (ideia do Igor, 2026-12-24): notebook + TV. A janela
+# desprendida (/palco) é quem TOCA o áudio; a principal só comanda
+# (fila/QR/volumes/pausa/skip) — som num lugar só, sem duplicar.
+# Heartbeat do "motor" do palco sincroniza fase/posição/contagem entre
+# as janelas; fechou a desprendida, a principal retoma em ~6s.
+_driver_palco = {"desprendido": False, "visto_em": 0, "fase": "livre",
+                 "posicao": 0, "contagem_restante": 0, "musica_id": None}
+_volumes_palco = {"inst": 100, "vocal": 0, "backing": 100}  # vocal mutado
 _processando = False
 _servidor = None    # servidor HTTP (para encerrar pela tela do host)
 
@@ -88,11 +101,34 @@ def ip_local():
         return "127.0.0.1"
 
 
+def _salvar_json_seguro(caminho, dados, indent=1):
+    """Grava JSON de forma atômica e NUNCA levanta exceção.
+
+    Disco cheio/erro de escrita (fragilidade real do teste de
+    2026-12-24) não pode derrubar o trabalhador de download nem o
+    servidor: o estado continua valendo em memória, o erro vai para
+    o stderr e a próxima gravação tenta de novo. Retorna True/False.
+    """
+    caminho = Path(caminho)
+    tmp = caminho.with_suffix(".tmp")
+    try:
+        caminho.parent.mkdir(parents=True, exist_ok=True)
+        tmp.write_text(json.dumps(dados, ensure_ascii=False, indent=indent),
+                       encoding="utf-8")
+        tmp.replace(caminho)
+        return True
+    except Exception as e:  # disco cheio, permissão, serialização...
+        print(f"[karaoke] não consegui salvar {caminho.name}: {e}",
+              file=sys.stderr)
+        try:
+            tmp.unlink()
+        except OSError:
+            pass
+        return False
+
 def salvar_fila():
     with _lock:
-        tmp = QUEUE_FILE.with_suffix(".tmp")
-        tmp.write_text(json.dumps(_fila, ensure_ascii=False, indent=1), encoding="utf-8")
-        tmp.replace(QUEUE_FILE)
+        return _salvar_json_seguro(QUEUE_FILE, _fila)
 
 
 def carregar_fila():
@@ -103,15 +139,18 @@ def carregar_fila():
             for m in _fila:  # o que estava no meio do caminho volta pra fila
                 if m.get("estado") in ("baixando", "separando", "detectando"):
                     m["estado"] = "aguardando"
+                if m.get("estado") == "pronto" and m.get("pasta"):
+                    try:  # faltou letra/capa/escala? completa depois
+                        _marcar_metadados_pendentes(m)
+                    except Exception:
+                        pass
         except (ValueError, OSError):
             _fila = []
 
 
 def salvar_historico():
     with _lock:
-        tmp = HISTORY_FILE.with_suffix(".tmp")
-        tmp.write_text(json.dumps(_historico, ensure_ascii=False, indent=1), encoding="utf-8")
-        tmp.replace(HISTORY_FILE)
+        return _salvar_json_seguro(HISTORY_FILE, _historico)
 
 
 def carregar_historico():
@@ -161,9 +200,7 @@ def atualizar_historico(mid, **campos):
 
 def salvar_sessao():
     with _lock:
-        tmp = SESSION_FILE.with_suffix(".tmp")
-        tmp.write_text(json.dumps(_sessao, ensure_ascii=False), encoding="utf-8")
-        tmp.replace(SESSION_FILE)
+        return _salvar_json_seguro(SESSION_FILE, _sessao, indent=None)
 
 
 def carregar_sessao():
@@ -222,17 +259,24 @@ def normalizar_sessao(sessao):
     if sessao.get("modo_arquivos") not in MODOS_ARQUIVOS:
         sessao["modo_arquivos"] = "fixo"
     sessao["limite_gb"] = normalizar_limite_gb(sessao.get("limite_gb"))
+    sessao["permitir_importacao_setlist"] = bool(
+        sessao.get("permitir_importacao_setlist"))
     return sessao
 
 
 def participantes_da_sessao():
-    """Convidados que entraram na sessão atual (o host/dono não ocupa vaga)."""
+    """Convidados que entraram na sessão atual (o host/dono não ocupa vaga).
+
+    Só o dono (conta que criou a sessão) fica fora da conta. Antes, todo
+    mundo marcado "anfitriao" (quem um dia entrou pelo PC do host) também
+    ficava fora, e a ocupação aparecia 0/20 mesmo com gente no painel.
+    """
     if not _sessao:
         return []
     codigo = _sessao.get("codigo")
     dono = _sessao.get("dono_conta_id")
     return [u for u in _usuarios
-            if u.get("sessao") == codigo and not u.get("anfitriao")
+            if u.get("sessao") == codigo
             and not (dono and u.get("conta_id") == dono)]
 
 
@@ -272,6 +316,8 @@ def sessao_publica(sou_host):
         "ocupacao": len(participantes_da_sessao()),
         "modo_arquivos": _sessao.get("modo_arquivos") or "fixo",
         "limite_gb": _sessao.get("limite_gb"),
+        "permitir_importacao_setlist": bool(
+            _sessao.get("permitir_importacao_setlist")),
         "pasta_musicas": str(pasta_musicas()) if sou_host else None,
         "eh_host": sou_host,
     }
@@ -280,9 +326,7 @@ def sessao_publica(sou_host):
 # ---------------------------------------------------------------- usuários
 def salvar_usuarios():
     with _lock:
-        tmp = USERS_FILE.with_suffix(".tmp")
-        tmp.write_text(json.dumps(_usuarios, ensure_ascii=False, indent=1), encoding="utf-8")
-        tmp.replace(USERS_FILE)
+        return _salvar_json_seguro(USERS_FILE, _usuarios)
 
 
 def carregar_usuarios():
@@ -425,6 +469,36 @@ def pode_apagar(musica, token, endereco):
     return bool(usuario and usuario.get("tipo") == "moderador")
 
 
+def pode_cantar(token, endereco):
+    """Quem comanda o palco (host ou moderador) vê o botão Cantar na fila."""
+    if eh_host(endereco):
+        return True
+    usuario = usuario_por_token(token)
+    return bool(usuario and usuario.get("tipo") == "moderador")
+
+
+def pode_embaralhar(token, endereco):
+    """Shuffle da fila: só host ou moderador (comum não mexe na ordem)."""
+    return pode_cantar(token, endereco)
+
+
+def fundo_palco(musica):
+    """Imagem de fundo do palco: capa do álbum salva na biblioteca
+    (capa.jpg/capa.png) primeiro; sem capa, a arte buscada (iTunes);
+    sem arte, a thumbnail do vídeo original. Nada disso: None (fundo
+    escuro atual, sem erro)."""
+    pasta = _pasta_segura(musica.get("pasta"))
+    if pasta is not None:
+        for nome in ("capa.jpg", "capa.png"):
+            arquivo = pasta / nome
+            try:
+                if arquivo.is_file() and arquivo.stat().st_size > 0:
+                    return f"/media/{musica['id']}/{nome}"
+            except OSError:
+                pass
+    return musica.get("arte") or musica.get("thumb") or None
+
+
 # ---------------------------------------------------------------- contas
 # Conta de verdade (decisão do Igor, 2026-12-23): usuário único — qualquer
 # caractere aceito, não pode repetir — + senha. Sem recuperação de senha por
@@ -451,10 +525,11 @@ def _hash_token(token):
 def salvar_contas():
     global _contas_mtime
     with _lock:
-        tmp = CONTAS_FILE.with_suffix(".tmp")
-        tmp.write_text(json.dumps(_contas, ensure_ascii=False, indent=1), encoding="utf-8")
-        tmp.replace(CONTAS_FILE)
-        _contas_mtime = CONTAS_FILE.stat().st_mtime
+        if _salvar_json_seguro(CONTAS_FILE, _contas):
+            try:
+                _contas_mtime = CONTAS_FILE.stat().st_mtime
+            except OSError:
+                pass
 
 
 def carregar_contas():
@@ -520,6 +595,7 @@ def conta_publica(conta):
         "usuario": conta.get("usuario"),
         "criado_em": conta.get("criado_em"),
         "favoritas": conta.get("favoritas") or [],
+        "setlists": conta.get("setlists") or [],
     }
 
 
@@ -543,6 +619,7 @@ def criar_conta(usuario, senha):
         "origem": "host-local",
         "criado_em": agora(),
         "favoritas": [],
+        "setlists": [],
         "tokens": [],
     }
     with _lock:
@@ -580,6 +657,69 @@ def favorita_limpa(dados):
     }
 
 
+# ---------------------------------------------------------------- setlists
+# Pastinhas nomeadas de músicas na conta (ideia do Igor, 2026-12-24),
+# ex.: "músicas do rolê de Natal". Guardam só a referência da música
+# (video_id/título/canal/duração/thumbnail) — criar a pasta NÃO baixa
+# nada; baixar só quando importar para uma sala que permita importação.
+def musica_referencia_limpa(dados):
+    ref = favorita_limpa(dados or {})
+    if not ref:
+        return None
+    ref["adicionada_em"] = ref.pop("favoritada_em", agora())
+    return ref
+
+
+def setlist_por_id(conta, setlist_id):
+    return next((sl for sl in conta.get("setlists") or []
+                 if sl.get("id") == str(setlist_id or "")), None)
+
+
+def criar_setlist(conta, nome):
+    nome = str(nome or "").strip()[:80]
+    if not nome:
+        raise ValueError("dê um nome para a setlist (ex.: músicas do rolê de Natal)")
+    conta.setdefault("setlists", [])
+    if any(str(sl.get("nome") or "").casefold() == nome.casefold()
+           for sl in conta["setlists"]):
+        raise ValueError("você já tem uma setlist com esse nome")
+    setlist = {"id": uuid.uuid4().hex, "nome": nome,
+               "criada_em": agora(), "atualizada_em": agora(), "musicas": []}
+    conta["setlists"].append(setlist)
+    salvar_contas()
+    return setlist
+
+
+def adicionar_musica_fila(ref, quem, token, usuario, conta, origem=None):
+    """Um pedido na fila (busca/favorita/setlist/histórico usam o mesmo
+    caminho): entra aguardando e o trabalhador baixa em segundo plano."""
+    musica = {
+        "id": uuid.uuid4().hex,
+        "sessao": _sessao["codigo"],
+        "video_id": ref["video_id"],
+        "titulo": ref.get("titulo") or "",
+        "canal": ref.get("canal") or "",
+        "duracao": ref.get("duracao"),
+        "thumb": ref.get("thumb") or "",
+        "quem": quem,
+        "token": str(token or ""),
+        "usuario_id": usuario.get("id") if usuario else None,
+        "conta_id": conta.get("id") if conta else None,
+        "origem": origem,
+        "estado": "aguardando",
+        "erro": None, "letra": None, "letra_info": None,
+        "arte": None, "escala": None, "modo_separacao": None,
+        "criado_em": agora(),
+    }
+    preparar_item_fila(musica)
+    with _lock:
+        _fila.append(musica)
+    salvar_fila()
+    registrar_historico(musica)
+    recorde_pedido(conta, musica)
+    return musica
+
+
 # ---------------------------------------------------------------- recordes
 # Estatísticas/recordes pessoais por conta (ideia do Igor, 2026-12-23):
 # sessões criadas como host, contas/participantes diferentes que já
@@ -599,10 +739,7 @@ def favorita_limpa(dados):
 # do zero a partir daqui.
 def salvar_recordes():
     with _lock:
-        tmp = RECORDES_FILE.with_suffix(".tmp")
-        tmp.write_text(json.dumps(_recordes, ensure_ascii=False, indent=1),
-                       encoding="utf-8")
-        tmp.replace(RECORDES_FILE)
+        return _salvar_json_seguro(RECORDES_FILE, _recordes)
 
 
 def carregar_recordes():
@@ -834,19 +971,21 @@ def recordes_publicos(conta):
 # ---------------------------------------------------------------- palco / voto de pular
 def salvar_palco():
     with _lock:
-        tmp = PALCO_FILE.with_suffix(".tmp")
-        tmp.write_text(json.dumps({"tocando_id": _tocando_id, "votos": sorted(_votos_pular)}),
-                       encoding="utf-8")
-        tmp.replace(PALCO_FILE)
+        return _salvar_json_seguro(
+            PALCO_FILE,
+            {"tocando_id": _tocando_id, "votos": sorted(_votos_pular),
+             "pausado": _pausado},
+            indent=None)
 
 
 def carregar_palco():
-    global _tocando_id
+    global _tocando_id, _pausado
     if PALCO_FILE.exists():
         try:
             dados = json.loads(PALCO_FILE.read_text(encoding="utf-8"))
             _tocando_id = dados.get("tocando_id")
             _votos_pular.update(dados.get("votos") or [])
+            _pausado = bool(dados.get("pausado"))
         except (ValueError, OSError):
             _tocando_id = None
 
@@ -860,7 +999,11 @@ def presentes_na_sessao():
 
 
 def maioria_para_pular():
-    return len(presentes_na_sessao()) // 2 + 1
+    """Vote skip (regra do Igor, 2026-12-24): 60% dos presentes,
+    sempre arredondando para cima — 3 presentes = 2 votos, 4 = 3,
+    5 = 3, 6 = 4, 10 = 6. Substitui a maioria simples anterior."""
+    presentes = len(presentes_na_sessao())
+    return max(1, math.ceil(presentes * 0.6))
 
 
 def estado_palco(token="", endereco=""):
@@ -872,18 +1015,32 @@ def estado_palco(token="", endereco=""):
         "maioria": maioria_para_pular(),
         "meu_voto": str(token or "") in _votos_pular,
         "pode_forcar": eh_host(endereco) or bool(usuario and usuario.get("tipo") == "moderador"),
+        # fluxo automático: sem botão Cantar; acabou uma, contagem de
+        # 10s com capa/nome da próxima e play sozinho (tela do host).
+        "pausado": _pausado,
+        "pode_pausar": eh_host(endereco) or bool(
+            usuario and usuario.get("tipo") == "moderador"),
+        "contagem_segundos": 10,
+        "votos_necessarios": maioria_para_pular(),
+        "desprendido_ativo": bool(_driver_palco.get("desprendido")
+                                  and agora() - (_driver_palco.get("visto_em") or 0) <= 6),
+        "driver": dict(_driver_palco),
+        "volumes": dict(_volumes_palco),
+        "regra_voto": "60% dos presentes, arredondando para cima",
     }
 
 
 def pular_atual():
     """Tira a música atual da fila e aponta o palco para a próxima. Retorna a próxima ou None."""
-    global _tocando_id
+    global _tocando_id, _pausado
     atual = achar(_tocando_id) if _tocando_id else None
     proxima = None
     if atual:
         indice = _fila.index(atual)
         depois = _fila[indice + 1:]
-        proxima = next((m for m in depois if m.get("estado") == "pronto"), None) or (depois[0] if depois else None)
+        # próxima da fila, pronta ou não: a contagem espera ela ficar
+        # pronta mostrando o estado, sem travar a noite
+        proxima = depois[0] if depois else None
         with _lock:
             _fila.remove(atual)
         salvar_fila()
@@ -891,6 +1048,7 @@ def pular_atual():
         descartar_arquivos_item(atual)
     _tocando_id = proxima["id"] if proxima else None
     _votos_pular.clear()
+    _pausado = False
     salvar_palco()
     if proxima and proxima.get("arquivo_excluido"):
         # a próxima era temporária excluída: baixa de novo para o palco
@@ -898,6 +1056,37 @@ def pular_atual():
         proxima["baixar_agora"] = True
         salvar_fila()
         acordar_trabalhador()
+    if proxima:
+        return {k: v for k, v in proxima.items() if k != "token"}
+    return None
+
+
+def avancar_atual():
+    """Fim natural (ou erro) da música do palco: tira ela da fila e
+    aponta para a próxima, que entra pela contagem de 10s no host.
+    Não marca pulada — quem terminou já foi contado em /cantada."""
+    global _tocando_id, _pausado
+    atual = achar(_tocando_id) if _tocando_id else None
+    proxima = None
+    if atual:
+        indice = _fila.index(atual)
+        depois = _fila[indice + 1:]
+        proxima = depois[0] if depois else None
+        with _lock:
+            _fila.remove(atual)
+        salvar_fila()
+        descartar_arquivos_item(atual)
+    elif _fila:
+        proxima = _fila[0]
+    _tocando_id = proxima["id"] if proxima else None
+    _votos_pular.clear()
+    _pausado = False
+    salvar_palco()
+    if proxima and proxima.get("arquivo_excluido"):
+        proxima["estado"] = "aguardando"
+        proxima["baixar_agora"] = True
+        salvar_fila()
+    acordar_trabalhador()  # próximas duas engatilham em segundo plano
     if proxima:
         return {k: v for k, v in proxima.items() if k != "token"}
     return None
@@ -973,73 +1162,396 @@ def buscar_youtube(termo, limite=5):
 
 
 # ---------------------------------------------------------------- letra (LRCLib)
+# Título sujo de YouTube (fragilidade real do teste de 2026-12-24):
+# "Fresno - We'll Fight Together (sua alegria foi cancelada |||||)",
+# "Like a Stone | Lyrics", "Legião Urbana · Tempo perdido",
+# "Pitty - Máscara (Deck)" quebravam a separação artista/música e a
+# letra/capa não vinham. A limpeza tira sufixos de ruído (parênteses/
+# colchetes no fim, trecho depois de "|" quando é ruído, official
+# video/lyrics/clipe/ao vivo/remaster...) sem apagar o miolo do título,
+# e a busca tenta combinações (artista+música, canal como artista, só
+# música) ranqueando os candidatos — até 5 letras candidatas ficam
+# guardadas na música para trocar na hora no palco (pedido do Igor).
+_RUIDO_TITULO = (
+    "official video", "official audio", "official music video",
+    "video oficial", "clipe oficial", "audio oficial", "lyric video",
+    "lyrics video", "official lyric", "official lyrics", "lyrics",
+    "lyric", "letra", "visualizer", "official visualizer", "karaoke",
+    "instrumental", "ao vivo", "live", "remaster", "remastered",
+    "remasterizado", "hd", "4k", "8k", "full hd", "video", "audio",
+    "clipe", "official", "oficial", "vevo", "topic",
+)
+_CANAIS_GENERICOS = {
+    "lyrics", "lyric", "music", "musica", "official", "oficial",
+    "vevo", "topic", "karaoke", "audio", "video", "records",
+    "som livre", "deck",
+}
+MAX_CANDIDATAS_LETRA = 5
+
+
+def _normalizar_texto(texto):
+    """Minúsculas, sem acento/pontuação — para comparar nomes."""
+    t = unicodedata.normalize("NFKD", str(texto or ""))
+    t = "".join(c for c in t if not unicodedata.combining(c))
+    t = re.sub(r"[^a-z0-9]+", " ", t.lower())
+    return re.sub(r"\s+", " ", t).strip()
+
+
+def _eh_ruido(segmento):
+    n = _normalizar_texto(segmento)
+    if not n:
+        return True
+    if n in _RUIDO_TITULO:
+        return True
+    # "official video hd", "lyric video oficial" etc.: só palavras de ruído
+    palavras_ruido = set()
+    for frase in _RUIDO_TITULO:
+        palavras_ruido.update(frase.split())
+    return all(p in palavras_ruido for p in n.split())
+
+
+def _limpar_ruido(titulo, remover_sufixos=True):
+    t = str(titulo or "").strip()
+    t = re.sub(r"#\S+", " ", t)  # hashtags
+    # grupos (parênteses/colchetes) com ruído, em qualquer posição
+    def _grupo(m):
+        return " " if _eh_ruido(m.group(1)) or any(
+            frase in _normalizar_texto(m.group(1))
+            for frase in ("official", "oficial", "lyric", "clipe",
+                          "remaster", "visualizer")) else m.group(0)
+    t = re.sub(r"[\(\[]([^\(\)\[\]]*)[\)\]]", _grupo, t)
+    if remover_sufixos:
+        # sufixo entre parênteses/colchetes no fim: "(Deck)",
+        # "(sua alegria foi cancelada |||||)", "(feat. ...)" — para
+        # buscar letra/capa ele só atrapalha; o título original fica
+        # como combinação reserva em candidatos_artista_musica().
+        while True:
+            novo = re.sub(r"\s*[\(\[][^\(\)\[\]]*[\)\]]\s*$", "", t).strip()
+            if novo == t:
+                break
+            t = novo
+    # trecho depois de "|": cai se for ruído ("| Lyrics"); se não for,
+    # fica para separar_artista_musica tratar como separador
+    if "|" in t:
+        partes = [p.strip() for p in t.split("|")]
+        partes = [p for p in partes if p and not _eh_ruido(p)]
+        t = " | ".join(partes)
+    # sufixo depois de " - " quando é ruído: "- Official Video"
+    while " - " in t:
+        antes, _, depois = t.rpartition(" - ")
+        if _eh_ruido(depois):
+            t = antes.strip()
+        else:
+            break
+    t = re.sub(r"\s+", " ", t).strip(" -–—·•|")
+    return t
+
+
 def limpar_titulo(titulo):
-    """Tira ruído comum de título de YouTube: (Official Video), [HD], etc."""
-    t = re.sub(r"[\(\[][^\)\]]*(official|oficial|video|vídeo|audio|áudio|lyric|letra|hd|4k|remaster|clipe)[^\)\]]*[\)\]]",
-               "", titulo, flags=re.I)
-    return re.sub(r"\s+", " ", t).strip(" -–—|")
+    """Tira ruído comum de título de YouTube: (Official Video), [HD],
+    sufixo entre parênteses, "| Lyrics", etc. — sem apagar o miolo."""
+    return _limpar_ruido(titulo, remover_sufixos=True)
+
+
+def limpar_canal(canal):
+    """Nome do canal como artista candidato: sem ' - Topic', VEVO etc."""
+    c = str(canal or "").strip()
+    c = re.sub(r"\s*[-–—]\s*topic\s*$", "", c, flags=re.I)
+    c = re.sub(r"(?i)\bvevo\s*$", "", c).strip()
+    c = re.sub(r"(?i)vevo$", "", c).strip()  # "FresnoVEVO" -> "Fresno"
+    c = re.sub(r"(?i)\s+(official|oficial)\s*$", "", c).strip()
+    if _normalizar_texto(c) in _CANAIS_GENERICOS:
+        return ""
+    return c
+
+
+_SEPARADORES_TITULO = re.compile(r"\s+[-–—·•]\s+")
 
 
 def separar_artista_musica(titulo, canal=""):
+    """(artista, música) a partir do título do vídeo.
+
+    Aceita "-", "–", "—", "·", "•" e "|" como separadores. Sem
+    separador, o canal vira o artista candidato ("Like a Stone |
+    Lyrics" no canal Audioslave -> Audioslave / Like a Stone).
+    """
     t = limpar_titulo(titulo)
-    for sep in (" - ", " – ", " — ", " | "):
-        if sep in t:
-            a, m = t.split(sep, 1)
-            return a.strip(), m.strip()
-    return (canal or "").strip(), t
+    if " | " in t:
+        partes = [p.strip() for p in t.split(" | ") if p.strip()]
+        if len(partes) >= 2:
+            return limpar_canal(partes[0]), limpar_titulo(" | ".join(partes[1:]))
+        t = partes[0] if partes else t
+    m = _SEPARADORES_TITULO.search(t)
+    if m:
+        artista = limpar_canal(t[:m.start()])
+        musica = limpar_titulo(t[m.end():])
+        if artista and musica:
+            return artista, musica
+    return limpar_canal(canal), t
 
 
-def buscar_letra(artista, musica):
-    """Retorna lista de candidatos do LRCLib com letra sincronizada."""
-    params = {}
+def candidatos_artista_musica(titulo, canal=""):
+    """Combinações (artista, música) para tentar, da melhor para a reserva.
+
+    Inclui o título sem a limpeza de sufixo (parte legítima entre
+    parênteses não se perde) e a forma invertida por último.
+    """
+    artista, musica = separar_artista_musica(titulo, canal)
+    canal_limpo = limpar_canal(canal)
+    # música "original": só ruído óbvio fora, sufixo entre parênteses fica
+    bruto = _limpar_ruido(titulo, remover_sufixos=False)
+    musica_original = bruto
+    m = _SEPARADORES_TITULO.search(bruto)
+    if m:
+        musica_original = bruto[m.end():].strip()
+    elif " | " in bruto:
+        musica_original = bruto.split(" | ")[-1].strip()
+    combinacoes = [
+        (artista, musica),
+        (canal_limpo, musica),
+        ("", musica),
+        (artista, musica_original),
+        (canal_limpo, musica_original),
+        ("", musica_original),
+        ("", limpar_titulo(titulo)),
+        (musica, artista),  # título invertido "Música - Artista"
+    ]
+    saida, vistos = [], set()
+    for a, mu in combinacoes:
+        a, mu = (a or "").strip(), (mu or "").strip()
+        chave = (_normalizar_texto(a), _normalizar_texto(mu))
+        if mu and chave not in vistos and chave[0] != chave[1]:
+            vistos.add(chave)
+            saida.append((a, mu))
+    return saida
+
+
+def _similaridade(a, b):
+    """0..1 entre dois nomes normalizados (exato, contém, palavras)."""
+    na, nb = _normalizar_texto(a), _normalizar_texto(b)
+    if not na or not nb:
+        return 0.0
+    if na == nb:
+        return 1.0
+    if na in nb or nb in na:
+        return 0.8
+    pa, pb = set(na.split()), set(nb.split())
+    if not pa or not pb:
+        return 0.0
+    return len(pa & pb) / max(len(pa), len(pb))
+
+
+def _pontuar_candidata_letra(c, artista, musica, duracao=None):
+    pontos = 50 * _similaridade(c.get("musica"), musica)
     if artista:
-        params["artist_name"] = artista
-    if musica:
-        params["track_name"] = musica
-    url = "https://lrclib.net/api/search?" + urllib.parse.urlencode(params)
+        pontos += 40 * _similaridade(c.get("artista"), artista)
+    else:
+        pontos += 10
     try:
-        dados = http_json(url)
-    except Exception:
-        dados = []
-    if not dados and (artista or musica):  # tenta busca livre
-        q = f"{artista} {musica}".strip()
+        dur_c = float(c.get("duracao") or 0)
+        dur_m = float(duracao or 0)
+    except (TypeError, ValueError):
+        dur_c = dur_m = 0
+    if dur_c and dur_m:
+        diferenca = abs(dur_c - dur_m)
+        if diferenca <= 3:
+            pontos += 20
+        elif diferenca <= 10:
+            pontos += 10
+        elif diferenca > 45:
+            pontos -= 20
+    return pontos
+
+
+def _deduplicar_candidatas(candidatas):
+    """Sem repetir a mesma letra: LRCLib devolve muita duplicata."""
+    saida, vistos = [], set()
+    for c in candidatas:
+        texto = c.get("sincronizada") or ""
+        chave = (c.get("id") or
+                 hashlib.sha256(texto.encode("utf-8")).hexdigest()[:16])
+        chave_texto = hashlib.sha256(
+            re.sub(r"\s+", " ", texto).strip().encode("utf-8")).hexdigest()
+        if chave in vistos or chave_texto in vistos:
+            continue
+        vistos.add(chave)
+        vistos.add(chave_texto)
+        saida.append(c)
+    return saida
+
+
+def buscar_letra(artista, musica, duracao=None):
+    """Candidatas do LRCLib com letra sincronizada, ranqueadas.
+
+    Tenta artista+música, busca livre e só a música, parando quando
+    aparece candidata boa o bastante. Retorna até 8 (quem guarda na
+    música fica com as 5 melhores).
+    """
+    artista = limpar_canal(artista)
+    musica = limpar_titulo(musica)
+    if not musica:
+        return []
+    tentativas = []
+    if artista:
+        tentativas.append({"artist_name": artista, "track_name": musica})
+        tentativas.append({"q": f"{artista} {musica}"})
+    tentativas.append({"q": musica})
+    candidatas = []
+    for params in tentativas:
+        url = "https://lrclib.net/api/search?" + urllib.parse.urlencode(params)
         try:
-            dados = http_json("https://lrclib.net/api/search?" + urllib.parse.urlencode({"q": q}))
+            dados = http_json(url)
         except Exception:
             dados = []
-    saida = []
-    for d in dados or []:
-        if d.get("syncedLyrics"):
-            saida.append({
-                "id": d.get("id"),
-                "artista": d.get("artistName"),
-                "musica": d.get("trackName"),
-                "album": d.get("albumName"),
-                "duracao": d.get("duration"),
-                "sincronizada": d["syncedLyrics"],
-            })
-    return saida[:8]
+        for d in dados or []:
+            if d.get("syncedLyrics"):
+                candidatas.append({
+                    "id": d.get("id"),
+                    "artista": d.get("artistName"),
+                    "musica": d.get("trackName"),
+                    "album": d.get("albumName"),
+                    "duracao": d.get("duration"),
+                    "sincronizada": d["syncedLyrics"],
+                })
+        candidatas = _deduplicar_candidatas(candidatas)
+        candidatas.sort(
+            key=lambda c: _pontuar_candidata_letra(c, artista, musica, duracao),
+            reverse=True)
+        if candidatas and _pontuar_candidata_letra(
+                candidatas[0], artista, musica, duracao) >= 70:
+            break
+    return candidatas[:8]
+
+
+def buscar_letra_para_musica(titulo, canal="", duracao=None):
+    """Letra para uma música da fila, tentando as combinações do título.
+
+    Retorna até 5 candidatas ranqueadas (a melhor primeiro, já é a
+    aplicada por padrão; as outras ficam guardadas para trocar na
+    hora no palco, sem baixar de novo).
+    """
+    melhor = []
+    melhor_pontos = -1
+    for artista, musica in candidatos_artista_musica(titulo, canal)[:6]:
+        try:
+            candidatas = buscar_letra(artista, musica, duracao)
+        except TypeError:  # dublês de teste antigos: (artista, musica)
+            candidatas = buscar_letra(artista, musica)
+        if not candidatas:
+            continue
+        pontos = _pontuar_candidata_letra(
+            candidatas[0], artista, musica, duracao)
+        if pontos > melhor_pontos:
+            melhor, melhor_pontos = candidatas, pontos
+        if pontos >= 70:
+            break
+    return _deduplicar_candidatas(melhor)[:MAX_CANDIDATAS_LETRA]
+
+
+def aplicar_candidatas_letra(musica, candidatas, indice=0):
+    """Guarda até 5 candidatas na música e aplica a escolhida."""
+    candidatas = _deduplicar_candidatas(
+        [c for c in (candidatas or []) if c.get("sincronizada")]
+    )[:MAX_CANDIDATAS_LETRA]
+    musica["letra_candidatas"] = candidatas
+    if candidatas:
+        indice = max(0, min(int(indice or 0), len(candidatas) - 1))
+        musica["letra_indice"] = indice
+        escolhida = candidatas[indice]
+        musica["letra"] = escolhida["sincronizada"]
+        musica["letra_info"] = (f"{escolhida.get('artista') or ''} — "
+                                f"{escolhida.get('musica') or ''}").strip(" —")
+    else:
+        musica["letra_indice"] = 0
+    return candidatas
+
+
+def candidatas_da_musica(musica_ou_meta):
+    """Candidatas guardadas; música antiga só com letra vira 1 candidata."""
+    candidatas = [c for c in (musica_ou_meta.get("letra_candidatas") or [])
+                  if isinstance(c, dict) and c.get("sincronizada")]
+    if candidatas:
+        return candidatas[:MAX_CANDIDATAS_LETRA]
+    if musica_ou_meta.get("letra"):
+        info = musica_ou_meta.get("letra_info") or ""
+        artista, _, nome = info.partition(" — ")
+        return [{"id": None, "artista": artista or None,
+                 "musica": nome or None, "album": None, "duracao": None,
+                 "sincronizada": musica_ou_meta["letra"]}]
+    return []
 
 
 # ---------------------------------------------------------------- arte (iTunes)
 def buscar_arte(termo):
-    url = "https://itunes.apple.com/search?" + urllib.parse.urlencode(
-        {"term": termo, "media": "music", "entity": "album", "limit": 8})
-    try:
-        dados = http_json(url)
-    except Exception:
+    """Capas no iTunes. Busca por música (entity=song) primeiro: por
+    álbum, "Fresno We'll Fight Together" e "Pitty Máscara" voltavam
+    vazios e "Audioslave Like a Stone" trazia capa de cover alheio."""
+    termo = str(termo or "").strip()
+    if not termo:
         return []
-    saida = []
-    for r in dados.get("results", []):
-        arte = r.get("artworkUrl100", "")
-        if arte:
-            saida.append({
-                "album": r.get("collectionName"),
-                "artista": r.get("artistName"),
-                "arte": arte.replace("100x100", "1200x1200"),
-                "arte_pequena": arte,
-            })
-    return saida
+    for entity, country in (("song", None), ("album", None),
+                            ("song", "BR"), ("album", "BR")):
+        params = {"term": termo, "media": "music", "entity": entity,
+                  "limit": 8}
+        if country:
+            params["country"] = country
+        url = "https://itunes.apple.com/search?" + urllib.parse.urlencode(params)
+        try:
+            dados = http_json(url)
+        except Exception:
+            continue
+        saida = []
+        for r in dados.get("results", []):
+            arte = r.get("artworkUrl100", "")
+            if arte:
+                saida.append({
+                    "album": r.get("collectionName"),
+                    "artista": r.get("artistName"),
+                    "musica": r.get("trackName"),
+                    "arte": arte.replace("100x100", "1200x1200"),
+                    "arte_pequena": arte,
+                })
+        if saida:
+            return saida
+    return []
+
+
+def buscar_arte_para_musica(titulo, canal=""):
+    """Capa para uma música da fila, tentando as combinações do título
+    e preferindo resultado cujo artista/música conferem (capa errada
+    de cover é pior que thumbnail do vídeo)."""
+    combinacoes = candidatos_artista_musica(titulo, canal)
+    artista_ref = combinacoes[0][0] if combinacoes else ""
+    musica_ref = combinacoes[0][1] if combinacoes else ""
+    termos = []
+    for a, mu in combinacoes[:4]:
+        termos.append(f"{a} {mu}".strip())
+    termos.append(musica_ref)
+    melhor, melhor_pontos = [], -1
+    vistos = set()
+    for termo in termos:
+        chave = _normalizar_texto(termo)
+        if not termo or chave in vistos:
+            continue
+        vistos.add(chave)
+        resultados = buscar_arte(termo)
+        if not resultados:
+            continue
+        def pontos(r):
+            p = 0.0
+            if artista_ref:
+                p += 50 * _similaridade(r.get("artista"), artista_ref)
+            if r.get("musica"):
+                p += 40 * _similaridade(r.get("musica"), musica_ref)
+            p += 10 * _similaridade(r.get("album"), musica_ref)
+            return p
+        resultados.sort(key=pontos, reverse=True)
+        if pontos(resultados[0]) > melhor_pontos:
+            melhor, melhor_pontos = resultados, pontos(resultados[0])
+        if melhor_pontos >= 50:
+            break
+    # sem conferir artista nem música, não inventa capa: fica a thumb
+    return melhor if melhor_pontos >= 25 else []
 
 
 # ---------------------------------------------------------------- nota / escala
@@ -1185,11 +1697,7 @@ def ler_meta(pasta):
 
 
 def salvar_meta(pasta, meta):
-    pasta = Path(pasta)
-    pasta.mkdir(parents=True, exist_ok=True)
-    tmp = pasta / "meta.tmp"
-    tmp.write_text(json.dumps(meta, ensure_ascii=False, indent=1), encoding="utf-8")
-    tmp.replace(pasta / "meta.json")
+    _salvar_json_seguro(Path(pasta) / "meta.json", meta)
     return meta
 
 
@@ -1231,6 +1739,54 @@ def achar_na_biblioteca(video_id):
     return candidatas[0]
 
 
+# Música de fundo do menu (pedido do Igor, 2026-12-24, estilo Clone Hero):
+# ao entrar no jogo, a tela do host olha as músicas já baixadas na
+# biblioteca e deixa uma tocando baixinho enquanto a galera está no menu.
+# Sem nenhuma música baixada: silêncio, sem erro. Instrumental é o
+# preferido (é o clima do karaokê); se a pastinha só tiver original ou
+# vocal, usa o que existir.
+AUDIO_MENU_PREFERENCIA = ("instrumental.wav", "original.wav",
+                          "vocal.wav", "backing.wav")
+
+
+def musicas_do_menu():
+    """Músicas da biblioteca com arquivo tocável, para o fundo do menu."""
+    saida = []
+    for nome, meta in listar_biblioteca():
+        pasta = pasta_musicas() / nome
+        arquivo = next((a for a in AUDIO_MENU_PREFERENCIA
+                        if (pasta / a).is_file()
+                        and not (pasta / a).is_symlink()
+                        and (pasta / a).stat().st_size > 0), None)
+        if arquivo:
+            saida.append({
+                "pasta": nome,
+                "titulo": meta.get("titulo") or nome,
+                "canal": meta.get("canal") or "",
+                "arquivo": arquivo,
+                "url": "/api/menu-musica/audio?pasta="
+                       + urllib.parse.quote(nome, safe="")
+                       + "&arquivo=" + urllib.parse.quote(arquivo, safe=""),
+            })
+    return saida
+
+
+def arquivo_menu_seguro(nome_pasta, arquivo):
+    """Path do áudio do menu, só se estiver dentro da pasta de músicas.
+
+    Recusa qualquer caminho fora da biblioteca: nome de pastinha com
+    barra/.. , arquivo fora da lista de áudios conhecidos e link
+    simbólico apontando para fora.
+    """
+    if arquivo not in AUDIO_MENU_PREFERENCIA:
+        return None
+    pasta = _pasta_segura(nome_pasta)
+    if pasta is None:
+        return None
+    destino = (pasta / arquivo).resolve()
+    return destino if destino.parent == pasta else None
+
+
 def tamanho_biblioteca_salva():
     """Bytes ocupados pelas músicas fixas/salvas (temporárias não contam)."""
     return sum(tamanho_pasta(pasta_musicas() / nome)
@@ -1265,15 +1821,29 @@ def apagar_pasta_musica(nome):
     return True
 
 
+def _indice_tocando():
+    return next((i for i, m in enumerate(_fila) if m["id"] == _tocando_id), None)
+
+
+def _ids_engatilhadas():
+    """As próximas duas da fila (depois da do palco; sem palco, as duas
+    primeiras): são as que têm que estar prontas/engatilhadas primeiro."""
+    indice = _indice_tocando()
+    inicio = indice + 1 if indice is not None else 0
+    return {m["id"] for m in _fila[inicio:inicio + 2]}
+
+
 def _pastas_protegidas():
-    """Pastinhas que a regra temporária não apaga: a do palco e a próxima."""
+    """Pastinhas que a regra temporária não apaga: a do palco e as
+    próximas duas engatilhadas (senão baixar em segundo plano apagaria
+    justamente a música que precisa estar pronta para trocar)."""
     protegidas = set()
-    if _tocando_id:
-        indice = next((i for i, m in enumerate(_fila) if m["id"] == _tocando_id), None)
-        if indice is not None:
-            for m in _fila[indice:indice + 2]:
-                if m.get("pasta"):
-                    protegidas.add(m["pasta"])
+    indice = _indice_tocando()
+    inicio = indice if indice is not None else 0
+    fim = inicio + 3 if indice is not None else 2
+    for m in _fila[inicio:fim]:
+        if m.get("pasta"):
+            protegidas.add(m["pasta"])
     return protegidas
 
 
@@ -1367,6 +1937,150 @@ def baixar_capa(url, pasta):
         return None
 
 
+def _arquivo_com_conteudo(pasta, nome):
+    try:
+        arquivo = Path(pasta) / nome
+        return arquivo.is_file() and arquivo.stat().st_size > 0
+    except OSError:
+        return False
+
+
+def metadados_faltando(musica, meta=None):
+    """O que falta completar numa música já baixada: letra (e as
+    candidatas guardadas), capa e escala. Reuso silencioso não pode
+    voltar "pronta" sem completar o que faltou (teste real 2026-12-24)."""
+    meta = meta or {}
+    pasta = _pasta_segura(musica.get("pasta"))
+    faltando = []
+    tem_letra = bool(musica.get("letra") or meta.get("letra")
+                     or (pasta and _arquivo_com_conteudo(pasta, "letra.lrc")))
+    candidatas = candidatas_da_musica(musica) or candidatas_da_musica(meta)
+    if not tem_letra:
+        faltando.append("letra")
+    elif not (musica.get("letra_candidatas") or meta.get("letra_candidatas")):
+        # letra existe (música antiga/manual), mas sem as alternativas
+        # guardadas para trocar na hora: completa em segundo plano
+        faltando.append("letra_candidatas")
+    tem_capa_arquivo = bool(pasta and (_arquivo_com_conteudo(pasta, "capa.jpg")
+                                       or _arquivo_com_conteudo(pasta, "capa.png")))
+    if not tem_capa_arquivo:
+        faltando.append("capa")
+    if not (musica.get("escala") or meta.get("escala")):
+        if pasta and (_arquivo_com_conteudo(pasta, "original.wav")
+                      or _arquivo_com_conteudo(pasta, "instrumental.wav")):
+            faltando.append("escala")
+    return faltando
+
+
+def _marcar_metadados_pendentes(musica, meta=None):
+    faltando = metadados_faltando(musica, meta)
+    musica["metadados_pendentes"] = bool(faltando)
+    return faltando
+
+
+def completar_metadados(musica):
+    """Completa letra/candidatas/capa/escala de música já baixada.
+
+    Roda em segundo plano (trabalhador), sem rebaixar o áudio, sem
+    avisar o jogador e sem marcar erro na música — ela já toca; isto
+    só preenche o que faltou. Se não achar, tenta mais uma vez depois
+    de um tempo e para (não fica martelando a rede a noite toda).
+    """
+    pasta = _pasta_segura(musica.get("pasta"))
+    if pasta is None or not pasta.is_dir():
+        musica["metadados_pendentes"] = False
+        return False
+    try:
+        meta = ler_meta(pasta)
+        for campo in ("letra", "letra_info", "arte", "escala",
+                      "modo_separacao", "letra_candidatas", "letra_indice"):
+            if not musica.get(campo) and meta.get(campo):
+                musica[campo] = meta[campo]
+        if not musica.get("letra") and _arquivo_com_conteudo(pasta, "letra.lrc"):
+            try:
+                musica["letra"] = (pasta / "letra.lrc").read_text(
+                    encoding="utf-8")
+            except OSError:
+                pass
+        faltando = metadados_faltando(musica, meta)
+        if not faltando:
+            musica["metadados_pendentes"] = False
+            return True
+        titulo = musica.get("titulo") or meta.get("titulo") or ""
+        canal = musica.get("canal") or meta.get("canal") or ""
+        duracao = musica.get("duracao") or meta.get("duracao")
+        if "letra" in faltando or "letra_candidatas" in faltando:
+            novas = buscar_letra_para_musica(titulo, canal, duracao)
+            if novas:
+                if musica.get("letra") and not musica.get("letra_candidatas"):
+                    # letra que já estava valendo continua a escolhida;
+                    # as novas entram como alternativas para trocar
+                    atual = candidatas_da_musica(musica)
+                    aplicar_candidatas_letra(musica, atual + novas, indice=0)
+                elif not musica.get("letra"):
+                    aplicar_candidatas_letra(musica, novas, indice=0)
+        capa = next((nome for nome in ("capa.jpg", "capa.png")
+                     if _arquivo_com_conteudo(pasta, nome)), None)
+        if "capa" in faltando:
+            if not musica.get("arte"):
+                artes = buscar_arte_para_musica(titulo, canal)
+                if artes:
+                    musica["arte"] = artes[0]["arte"]
+            capa = baixar_capa(musica.get("arte"), pasta) or capa
+        if "escala" in faltando:
+            original = pasta / "original.wav"
+            if not _arquivo_com_conteudo(pasta, "original.wav"):
+                original = pasta / "instrumental.wav"
+            musica["escala"] = detectar_escala(original)
+        if musica.get("letra"):
+            try:
+                (pasta / "letra.lrc").write_text(musica["letra"],
+                                                encoding="utf-8")
+            except OSError:
+                pass
+        meta.update({"letra": musica.get("letra"),
+                     "letra_info": musica.get("letra_info"),
+                     "letra_candidatas": musica.get("letra_candidatas") or [],
+                     "letra_indice": musica.get("letra_indice") or 0,
+                     "arte": musica.get("arte"), "capa": capa,
+                     "escala": musica.get("escala"),
+                     "atualizada_em": agora()})
+        salvar_meta(pasta, meta)
+    except Exception as e:  # completar nunca derruba a música nem o trabalhador
+        print(f"[karaoke] completar metadados falhou: {e}", file=sys.stderr)
+    # ainda falta algo (não achou/rede caiu)? mais uma tentativa depois
+    tentativas = int(musica.get("metadados_tentativas") or 0)
+    if metadados_faltando(musica, ler_meta(pasta)) and tentativas < 1:
+        musica["metadados_tentativas"] = tentativas + 1
+        musica["metadados_retry_apos"] = agora() + 120
+        musica["metadados_pendentes"] = True
+    else:
+        musica["metadados_pendentes"] = False
+    salvar_fila()
+    return not musica["metadados_pendentes"]
+
+
+def _persistir_letra_musica(musica):
+    """Letra escolhida fica salva na pastinha (letra.lrc + meta.json,
+    com as candidatas), para a troca valer nas próximas noites."""
+    pasta = _pasta_segura(musica.get("pasta"))
+    if pasta is None or not pasta.is_dir():
+        return
+    if musica.get("letra"):
+        try:
+            (pasta / "letra.lrc").write_text(musica["letra"],
+                                            encoding="utf-8")
+        except OSError:
+            pass
+    meta = ler_meta(pasta)
+    meta.update({"letra": musica.get("letra"),
+                 "letra_info": musica.get("letra_info"),
+                 "letra_candidatas": musica.get("letra_candidatas") or [],
+                 "letra_indice": musica.get("letra_indice") or 0,
+                 "atualizada_em": agora()})
+    salvar_meta(pasta, meta)
+
+
 def preparar_item_fila(musica):
     """Campos de arquivo da música, conforme o modo da sala em que entrou."""
     musica.setdefault("modo_arquivos",
@@ -1376,6 +2090,36 @@ def preparar_item_fila(musica):
     musica.setdefault("arquivo_excluido", False)
     musica.setdefault("pasta", None)
     musica.setdefault("arquivo_estado", None)
+    musica.setdefault("letra_candidatas", [])
+    musica.setdefault("letra_indice", 0)
+    musica.setdefault("metadados_pendentes", False)
+    # Regra do Igor (2026-12-24): pediu música que já está baixada na
+    # biblioteca, o programa pega a já baixada em silêncio e lança na
+    # fila já pronta — sem avisar o jogador, sem baixar de novo e sem
+    # pasta duplicada. Vale pra todo caminho de entrada (busca,
+    # favorita, setlist, histórico), porque todos passam por aqui.
+    if musica.get("video_id") and musica.get("estado") in (None, "aguardando"):
+        nome_existente, meta_existente = achar_na_biblioteca(
+            musica["video_id"])
+        if nome_existente:
+            musica["pasta"] = nome_existente
+            musica["arquivo_estado"] = (meta_existente.get("estado")
+                                        or "salvo")
+            musica["arquivo_excluido"] = False
+            musica["baixar_agora"] = False
+            musica["estado"] = "pronto"
+            musica["erro"] = None
+            for campo in ("letra", "letra_info", "arte", "escala",
+                          "modo_separacao", "letra_candidatas",
+                          "letra_indice"):
+                if not musica.get(campo) and meta_existente.get(campo):
+                    musica[campo] = meta_existente[campo]
+            if not musica.get("letra_candidatas"):
+                musica["letra_candidatas"] = candidatas_da_musica(
+                    meta_existente)
+            # já toca, mas se faltou letra/capa/escala na vez anterior,
+            # o trabalhador completa em segundo plano (sem avisar)
+            _marcar_metadados_pendentes(musica, meta_existente)
     return musica
 
 
@@ -1469,8 +2213,8 @@ def separar_fallback_ffmpeg(original, pasta):
 
 
 def processar(musica):
-    preparar_item_fila(musica)
     try:
+        preparar_item_fila(musica)
         # repetir a mesma música não rebaixa: se já está na biblioteca, reusa
         nome_existente, meta_existente = achar_na_biblioteca(musica["video_id"])
         if nome_existente:
@@ -1478,15 +2222,24 @@ def processar(musica):
             musica["arquivo_estado"] = meta_existente.get("estado") or "salvo"
             musica["arquivo_excluido"] = False
             musica["baixar_agora"] = False
-            for campo in ("letra", "letra_info", "arte", "escala", "modo_separacao"):
+            for campo in ("letra", "letra_info", "arte", "escala",
+                          "modo_separacao", "letra_candidatas",
+                          "letra_indice"):
                 if not musica.get(campo) and meta_existente.get(campo):
                     musica[campo] = meta_existente[campo]
+            if not musica.get("letra_candidatas"):
+                musica["letra_candidatas"] = candidatas_da_musica(
+                    meta_existente)
             musica["estado"] = "pronto"
             musica["erro"] = None
             meta_existente["ultimo_uso_em"] = agora()
             salvar_meta(pasta_musicas() / nome_existente, meta_existente)
             salvar_fila()
             atualizar_historico(musica["id"], estado_final="pronta")
+            # reuso não volta incompleto: completa o que faltou
+            # (letra/candidatas/capa/escala) aqui no segundo plano
+            if _marcar_metadados_pendentes(musica, meta_existente):
+                completar_metadados(musica)
             return
 
         # modo da sala; no fixo, batido o limite de gigas das salvas, a
@@ -1542,23 +2295,40 @@ def processar(musica):
         salvar_fila()
         musica["escala"] = detectar_escala(original)
 
-        # letra e arte automáticas (a pessoa pode trocar depois na tela)
-        artista, nome = separar_artista_musica(musica["titulo"], musica.get("canal", ""))
-        letras = buscar_letra(artista, nome)
-        if letras:
-            musica["letra"] = letras[0]["sincronizada"]
-            musica["letra_info"] = f"{letras[0]['artista']} — {letras[0]['musica']}"
-        artes = buscar_arte(f"{artista} {nome}".strip())
-        if artes:
-            musica["arte"] = artes[0]["arte"]
+        # letra e arte automáticas, já tentando as combinações do
+        # título sujo; guarda até 5 letras candidatas ranqueadas
+        # (melhor aplicada; trocar na hora no palco, sem rebaixar).
+        # Falha aqui NÃO marca a música como erro: ela já toca, e o
+        # que faltou completa depois em segundo plano.
+        try:
+            letras = buscar_letra_para_musica(
+                musica.get("titulo") or "", musica.get("canal", ""),
+                musica.get("duracao"))
+            if letras:
+                aplicar_candidatas_letra(musica, letras, indice=0)
+        except Exception as e:
+            print(f"[karaoke] buscar letra falhou: {e}", file=sys.stderr)
+        try:
+            artes = buscar_arte_para_musica(
+                musica.get("titulo") or "", musica.get("canal", ""))
+            if artes:
+                musica["arte"] = artes[0]["arte"]
+        except Exception as e:
+            print(f"[karaoke] buscar capa falhou: {e}", file=sys.stderr)
 
         # todos os arquivos da música ficam dentro da pastinha dela
         if musica.get("letra"):
-            (pasta / "letra.lrc").write_text(musica["letra"], encoding="utf-8")
+            try:
+                (pasta / "letra.lrc").write_text(musica["letra"],
+                                                encoding="utf-8")
+            except OSError:
+                pass
         capa = baixar_capa(musica.get("arte"), pasta)
         meta = ler_meta(pasta)
         meta.update({"letra": musica.get("letra"),
                      "letra_info": musica.get("letra_info"),
+                     "letra_candidatas": musica.get("letra_candidatas") or [],
+                     "letra_indice": musica.get("letra_indice") or 0,
                      "arte": musica.get("arte"), "capa": capa,
                      "escala": musica.get("escala"),
                      "modo_separacao": musica.get("modo_separacao"),
@@ -1569,6 +2339,10 @@ def processar(musica):
         musica["estado"] = "pronto"
         musica["erro"] = None
         musica["baixar_agora"] = False
+        if _marcar_metadados_pendentes(musica, meta):
+            # faltou letra/capa/escala: tenta completar daqui a pouco,
+            # sem segurar a fila nem avisar o jogador
+            musica["metadados_retry_apos"] = agora() + 120
     except Exception as e:  # mantém a fila viva mesmo se uma música falhar
         musica["estado"] = "erro"
         musica["erro"] = str(e)[:400]
@@ -1578,22 +2352,91 @@ def processar(musica):
                         estado_final="pronta" if musica["estado"] == "pronto" else "erro")
 
 
+def proxima_para_processar():
+    """Download em segundo plano pra sempre (pedido do Igor, 2026-12-24):
+    um trabalhador só (não pesa), mas sempre priorizando as próximas
+    duas da fila — elas têm que estar engatilhadas para trocar — e
+    depois continua o resto em segundo plano, inclusive enquanto a
+    música da vez toca. Temporária excluída fora da janela espera a
+    vez; dentro das próximas duas, rebaixa sozinha.
+
+    Música reaproveitada pronta mas incompleta (letra/capa/escala
+    faltando) também entra aqui para completar em segundo plano:
+    completar a do palco/próximas duas vem antes (é rapidinho),
+    depois os downloads engatilhados, depois completar o resto e
+    por fim baixar o resto.
+    """
+    engatilhadas = _ids_engatilhadas()
+    candidatas = []
+    for i, m in enumerate(_fila):
+        urgente = m["id"] in engatilhadas or m["id"] == _tocando_id
+        if m.get("estado") == "pronto" and m.get("metadados_pendentes"):
+            if (m.get("metadados_retry_apos") or 0) > agora():
+                continue
+            candidatas.append((0 if urgente else 2, i, m))
+        elif m.get("estado") == "aguardando":
+            if m.get("baixar_agora") is False and m["id"] not in engatilhadas:
+                continue
+            candidatas.append((1 if m["id"] in engatilhadas else 3, i, m))
+    if not candidatas:
+        return None
+    candidatas.sort(key=lambda c: (c[0], c[1]))
+    return candidatas[0][2]
+
+
 def trabalhador():
+    """Trabalhador de download/completação — resiliente por desenho.
+
+    Fragilidade real do teste de 2026-12-24: uma exceção (disco cheio
+    ao salvar a fila) matava o trabalhador com _processando travado
+    em True e nada reacordava. Agora: exceção numa música marca erro
+    nela e segue para a próxima; o estado de processamento é sempre
+    liberado no finally; e se entrar trabalho enquanto ele encerra,
+    ele mesmo reacorda.
+    """
     global _processando
-    while True:
-        proxima = None
-        with _lock:
-            for m in _fila:
-                # temporária excluída espera a vez dela (preparar), sem
-                # rebaixar sozinha e apagar a música nova em seguida
-                if m.get("estado") == "aguardando" and m.get("baixar_agora") is not False:
-                    proxima = m
-                    break
-        if proxima is None:
+    try:
+        while True:
             with _lock:
-                _processando = False
-            return
-        processar(proxima)
+                proxima = proxima_para_processar()
+            if proxima is None:
+                with _lock:
+                    # confere de novo dentro da trava: pedido que chegou
+                    # nesse instante não fica esperando o próximo acordar
+                    proxima = proxima_para_processar()
+                if proxima is None:
+                    return
+            try:
+                if (proxima.get("estado") == "pronto"
+                        and proxima.get("metadados_pendentes")):
+                    completar_metadados(proxima)
+                else:
+                    processar(proxima)
+            except Exception as e:  # rede de segurança: nunca morre aqui
+                print(f"[karaoke] trabalhador: música falhou: {e}",
+                      file=sys.stderr)
+                try:
+                    if proxima.get("estado") == "pronto":
+                        proxima["metadados_pendentes"] = False
+                    else:
+                        proxima["estado"] = "erro"
+                        proxima["erro"] = str(e)[:400]
+                        proxima["baixar_agora"] = False
+                    salvar_fila()
+                    atualizar_historico(
+                        proxima["id"],
+                        estado_final=("pronta"
+                                      if proxima.get("estado") == "pronto"
+                                      else "erro"))
+                except Exception:
+                    pass
+                time.sleep(0.2)  # sem loop apertado se algo estiver feio
+    finally:
+        with _lock:
+            _processando = False
+            tem_trabalho = proxima_para_processar() is not None
+        if tem_trabalho:
+            acordar_trabalhador()
 
 
 def acordar_trabalhador():
@@ -1602,7 +2445,13 @@ def acordar_trabalhador():
         if _processando:
             return
         _processando = True
-    threading.Thread(target=trabalhador, daemon=True).start()
+    try:
+        threading.Thread(target=trabalhador, daemon=True).start()
+    except Exception as e:
+        print(f"[karaoke] não consegui acordar o trabalhador: {e}",
+              file=sys.stderr)
+        with _lock:
+            _processando = False
 
 
 # ---------------------------------------------------------------- QR code
@@ -1691,7 +2540,9 @@ class Manipulador(BaseHTTPRequestHandler):
         url = urllib.parse.urlparse(self.path)
         rota, qs = url.path, urllib.parse.parse_qs(url.query)
         try:
-            if rota in ("/", "/index.html"):
+            if rota in ("/", "/index.html", "/palco"):
+                # /palco = janela desprendida só do palco (pra TV);
+                # mesma página, modo desprendido pelo caminho
                 return self.arquivo(STATIC / "index.html")
             if rota == "/api/info":
                 ip = ip_local()
@@ -1713,6 +2564,16 @@ class Manipulador(BaseHTTPRequestHandler):
                 if png is None:
                     return self.enviar(404, {"erro": "segno não instalado"})
                 return self.enviar(200, png, "image/png")
+            if rota == "/api/menu-musica":
+                # fundo do menu estilo Clone Hero: o que já está baixado
+                # na biblioteca. Biblioteca vazia = lista vazia, silêncio.
+                return self.enviar(200, {"musicas": musicas_do_menu()})
+            if rota == "/api/menu-musica/audio":
+                caminho = arquivo_menu_seguro((qs.get("pasta") or [""])[0],
+                                              (qs.get("arquivo") or [""])[0])
+                if caminho is None:
+                    return self.enviar(403, {"erro": "caminho fora da pasta de músicas"})
+                return self.arquivo(caminho)  # serve com Range; 404 se sumiu
             if rota == "/api/fila":
                 # fila inteira visível pra todo mundo, com posição e "a seguir";
                 # o token de quem pediu NÃO vai na resposta (é a chave da pessoa)
@@ -1727,8 +2588,30 @@ class Manipulador(BaseHTTPRequestHandler):
                     item["minha"] = bool(token) and m.get("token") == token
                     item["pode_apagar"] = pode_apagar(m, token, self.client_address[0])
                     item["pode_preparar"] = item["pode_apagar"]
+                    item["pode_cantar"] = pode_cantar(token, self.client_address[0])
+                    item["fundo"] = fundo_palco(m)
+                    # miniatura da fila: capa baixada/arte primeiro,
+                    # thumbnail do vídeo como reserva (placeholder na tela)
+                    item["capa"] = item["fundo"]
+                    item["engatilhada"] = m["id"] in _ids_engatilhadas()
+                    if item.get("letra_candidatas"):
+                        # texto das candidatas não vai pra todo celular
+                        # a cada poll; palco/host busca no endpoint próprio
+                        item["letra_candidatas"] = [
+                            {k: c.get(k) for k in
+                             ("id", "artista", "musica", "album", "duracao")}
+                            for c in item["letra_candidatas"]
+                            if isinstance(c, dict)]
                     fila_publica.append(item)
-                return self.enviar(200, {"fila": fila_publica})
+                if proxima_para_processar() is not None:
+                    acordar_trabalhador()  # segundo plano sempre vivo
+                return self.enviar(200, {
+                    "fila": fila_publica,
+                    "pode_embaralhar": pode_embaralhar(
+                        token, self.client_address[0]),
+                    "permitir_importacao_setlist": bool(
+                        (_sessao or {}).get("permitir_importacao_setlist")),
+                })
             if rota == "/api/palco":
                 token = (qs.get("token") or [""])[0]
                 return self.enviar(200, estado_palco(token, self.client_address[0]))
@@ -1769,6 +2652,16 @@ class Manipulador(BaseHTTPRequestHandler):
                 artista = (qs.get("artista") or [""])[0]
                 musica = (qs.get("musica") or [""])[0]
                 return self.enviar(200, {"candidatos": buscar_letra(artista, musica)})
+            if rota == "/api/fila/letra-candidatas":
+                if not pode_cantar((qs.get("token") or [""])[0],
+                                   self.client_address[0]):
+                    return self.enviar(403, {"erro": "trocar a letra é no palco/host ou moderador"})
+                musica = achar((qs.get("id") or [""])[0])
+                if not musica:
+                    return self.enviar(404, {"erro": "música não encontrada"})
+                return self.enviar(200, {
+                    "candidatas": candidatas_da_musica(musica),
+                    "indice": musica.get("letra_indice") or 0})
             if rota == "/api/arte":
                 termo = (qs.get("q") or [""])[0]
                 return self.enviar(200, {"resultados": buscar_arte(termo)})
@@ -1799,7 +2692,7 @@ class Manipulador(BaseHTTPRequestHandler):
             return self.enviar(500, {"erro": str(e)[:400]})
 
     def do_POST(self):
-        global _sessao, _tocando_id
+        global _sessao, _tocando_id, _pausado
         rota = urllib.parse.urlparse(self.path).path
         dados = self.corpo_json()
         try:
@@ -1896,6 +2789,122 @@ class Manipulador(BaseHTTPRequestHandler):
                 acordar_trabalhador()
                 return self.enviar(200, {"ok": True, "id": musica["id"]})
 
+
+            if rota.startswith("/api/conta/setlists"):
+                conta = conta_por_token(dados.get("conta_token"))
+                if not conta:
+                    return self.enviar(401, {"erro": "entre na sua conta primeiro"})
+                conta.setdefault("setlists", [])
+                if rota == "/api/conta/setlists/criar":
+                    try:
+                        setlist = criar_setlist(conta, dados.get("nome"))
+                    except ValueError as e:
+                        codigo = 409 if "já tem" in str(e) else 400
+                        return self.enviar(codigo, {"erro": str(e)})
+                    return self.enviar(200, {"ok": True, "setlist": setlist,
+                                             "conta": conta_publica(conta)})
+                setlist = setlist_por_id(conta, dados.get("setlist_id")
+                                         or dados.get("id"))
+                if not setlist:
+                    return self.enviar(404, {"erro": "setlist não encontrada na sua conta"})
+                if rota == "/api/conta/setlists/renomear":
+                    nome = str(dados.get("nome") or "").strip()[:80]
+                    if not nome:
+                        return self.enviar(400, {"erro": "dê um nome para a setlist"})
+                    if any(sl is not setlist and
+                           str(sl.get("nome") or "").casefold() == nome.casefold()
+                           for sl in conta["setlists"]):
+                        return self.enviar(409, {"erro": "você já tem uma setlist com esse nome"})
+                    setlist["nome"] = nome
+                    setlist["atualizada_em"] = agora()
+                    salvar_contas()
+                    return self.enviar(200, {"ok": True, "setlist": setlist,
+                                             "conta": conta_publica(conta)})
+                if rota == "/api/conta/setlists/apagar":
+                    conta["setlists"] = [sl for sl in conta["setlists"]
+                                         if sl is not setlist]
+                    salvar_contas()
+                    return self.enviar(200, {"ok": True,
+                                             "conta": conta_publica(conta)})
+                if rota == "/api/conta/setlists/musicas":
+                    ref = musica_referencia_limpa(dados)
+                    if not ref:
+                        return self.enviar(400, {"erro": "vídeo inválido"})
+                    ja = any(m.get("video_id") == ref["video_id"]
+                             for m in setlist.get("musicas") or [])
+                    if not ja:
+                        setlist.setdefault("musicas", []).append(ref)
+                        setlist["atualizada_em"] = agora()
+                        salvar_contas()
+                    return self.enviar(200, {"ok": True, "ja_estava": ja,
+                                             "setlist": setlist,
+                                             "conta": conta_publica(conta)})
+                if rota == "/api/conta/setlists/musicas/remover":
+                    setlist["musicas"] = [
+                        m for m in setlist.get("musicas") or []
+                        if m.get("video_id") != str(dados.get("video_id") or "")]
+                    setlist["atualizada_em"] = agora()
+                    salvar_contas()
+                    return self.enviar(200, {"ok": True, "setlist": setlist,
+                                             "conta": conta_publica(conta)})
+                if rota == "/api/conta/setlists/importar":
+                    # subir a setlist inteira pra sala: só se o host ligou
+                    # "permitir importação de setlist" ao criar a sessão
+                    erro = erro_sessao(dados) or erro_limite_pessoas(
+                        dados.get("token"), self.client_address[0])
+                    if erro:
+                        return self.enviar(403, {"erro": erro})
+                    if not _sessao.get("permitir_importacao_setlist"):
+                        return self.enviar(403, {"erro": "o host não permitiu "
+                            "importação de setlist nesta sala — peça para ele "
+                            "ligar a opção ao criar a sessão"})
+                    if not str(dados.get("token") or "").strip():
+                        return self.enviar(400, {"erro": "identificação do aparelho não recebida"})
+                    musicas = [musica_referencia_limpa(m)
+                               for m in setlist.get("musicas") or []]
+                    musicas = [m for m in musicas if m]
+                    if not musicas:
+                        return self.enviar(400, {"erro": "essa setlist está vazia"})
+                    usuario = registrar_usuario(
+                        dados.get("token"), conta["usuario"],
+                        dados.get("dispositivo"),
+                        self.headers.get("User-Agent", ""), conta=conta,
+                        anfitriao=eh_host(self.client_address[0]))
+                    ids = []
+                    for ref in musicas:
+                        musica = adicionar_musica_fila(
+                            ref, conta["usuario"], dados.get("token"),
+                            usuario, conta,
+                            origem={"tipo": "setlist", "id": setlist["id"],
+                                    "nome": setlist.get("nome") or ""})
+                        ids.append(musica["id"])
+                    acordar_trabalhador()  # já baixa em segundo plano
+                    return self.enviar(200, {"ok": True, "ids": ids,
+                                             "quantidade": len(ids),
+                                             "setlist": setlist.get("nome")})
+                return self.enviar(404, {"erro": "rota não encontrada"})
+
+            if rota == "/api/fila/embaralhar":
+                if not pode_embaralhar(dados.get("token"),
+                                       self.client_address[0]):
+                    return self.enviar(403, {"erro": "só o host ou um moderador "
+                        "pode dar shuffle na fila"})
+                indice = _indice_tocando()
+                inicio = indice + 1 if indice is not None else 0
+                resto = _fila[inicio:]
+                if len(resto) >= 2:
+                    antes = [m["id"] for m in resto]
+                    for _ in range(10):  # garante misturar de verdade
+                        random.shuffle(resto)
+                        if [m["id"] for m in resto] != antes:
+                            break
+                    with _lock:
+                        _fila[inicio:] = resto
+                    salvar_fila()
+                    acordar_trabalhador()  # novas próximas duas engatilham
+                return self.enviar(200, {"ok": True,
+                                         "embaralhadas": len(resto)})
+
             if rota == "/api/entrar":
                 conta = conta_por_token(dados.get("conta_token"))
                 quem = str(dados.get("quem") or "").strip()[:40]
@@ -1939,7 +2948,9 @@ class Manipulador(BaseHTTPRequestHandler):
                 if _tocando_id != musica["id"]:
                     _tocando_id = musica["id"]
                     _votos_pular.clear()
+                    _pausado = False
                     salvar_palco()
+                    acordar_trabalhador()  # próximas duas engatilham
                 return self.enviar(200, {"ok": True, **estado_palco(dados.get("token"), self.client_address[0])})
 
             if rota == "/api/palco/votar-pular":
@@ -1975,6 +2986,56 @@ class Manipulador(BaseHTTPRequestHandler):
                 proxima = pular_atual()
                 return self.enviar(200, {"ok": True, "pulou": True, "proxima": proxima,
                                          **estado_palco(dados.get("token"), self.client_address[0])})
+
+            if rota == "/api/palco/pausar":
+                usuario = usuario_por_token(dados.get("token"))
+                if not eh_host(self.client_address[0]) and not (usuario and usuario.get("tipo") == "moderador"):
+                    return self.enviar(403, {"erro": "só o host ou um moderador pode pausar/retomar o palco"})
+                _pausado = bool(dados.get("pausado"))
+                salvar_palco()
+                return self.enviar(200, {"ok": True,
+                    **estado_palco(dados.get("token"), self.client_address[0])})
+
+            if rota == "/api/palco/avancar":
+                usuario = usuario_por_token(dados.get("token"))
+                if not eh_host(self.client_address[0]) and not (usuario and usuario.get("tipo") == "moderador"):
+                    return self.enviar(403, {"erro": "só o host ou um moderador comanda o palco"})
+                proxima = avancar_atual()
+                return self.enviar(200, {"ok": True, "proxima": proxima,
+                    **estado_palco(dados.get("token"), self.client_address[0])})
+
+            if rota == "/api/palco/heartbeat":
+                if not eh_host(self.client_address[0]):
+                    return self.enviar(403, {"erro": "o motor do palco é a tela do host"})
+                desprendido = bool(dados.get("desprendido"))
+                # desprendido manda: heartbeat da principal não rouba o
+                # motor enquanto a janela da TV estiver viva
+                if desprendido or not (
+                        _driver_palco.get("desprendido")
+                        and agora() - (_driver_palco.get("visto_em") or 0) <= 6):
+                    _driver_palco.update({
+                        "desprendido": desprendido, "visto_em": agora(),
+                        "fase": str(dados.get("fase") or "livre")[:20],
+                        "posicao": float(dados.get("posicao") or 0),
+                        "contagem_restante": float(
+                            dados.get("contagem_restante") or 0),
+                        "musica_id": dados.get("musica_id")})
+                return self.enviar(200, {"ok": True,
+                    **estado_palco(dados.get("token"), self.client_address[0])})
+
+            if rota == "/api/palco/volumes":
+                usuario = usuario_por_token(dados.get("token"))
+                if not eh_host(self.client_address[0]) and not (usuario and usuario.get("tipo") == "moderador"):
+                    return self.enviar(403, {"erro": "só o host ou um moderador mexe nos volumes"})
+                for campo in ("inst", "vocal", "backing"):
+                    if campo in dados:
+                        try:
+                            _volumes_palco[campo] = max(
+                                0, min(100, int(float(dados[campo]))))
+                        except (TypeError, ValueError):
+                            pass
+                return self.enviar(200, {"ok": True,
+                                         "volumes": dict(_volumes_palco)})
 
             if rota == "/api/fila":
                 video_id = str(dados.get("video_id") or "")
@@ -2032,6 +3093,7 @@ class Manipulador(BaseHTTPRequestHandler):
                 salvar_fila()
                 atualizar_historico(musica["id"], estado_final="apagada")
                 descartar_arquivos_item(musica)
+                acordar_trabalhador()
                 return self.enviar(200, {"ok": True})
 
             if rota == "/api/fila/atualizar":
@@ -2041,8 +3103,64 @@ class Manipulador(BaseHTTPRequestHandler):
                 for campo in ("letra", "letra_info", "arte"):
                     if campo in dados:
                         musica[campo] = dados[campo]
+                if dados.get("letra"):
+                    info = str(dados.get("letra_info") or "")
+                    artista_i, _, nome_i = info.partition(" — ")
+                    nova = {"id": None, "artista": artista_i or None,
+                            "musica": nome_i or None, "album": None,
+                            "duracao": None,
+                            "sincronizada": dados["letra"]}
+                    aplicar_candidatas_letra(
+                        musica, [nova] + candidatas_da_musica(musica),
+                        indice=0)
+                    _persistir_letra_musica(musica)
+                if "arte" in dados:
+                    # fundo escolhido na mão manda: atualiza a capa salva na
+                    # biblioteca (senão o fundo voltava pra capa antiga)
+                    pasta = _pasta_segura(musica.get("pasta"))
+                    if pasta is not None and pasta.is_dir():
+                        capa = baixar_capa(dados.get("arte"), pasta)
+                        for nome in ("capa.jpg", "capa.png"):
+                            if nome != capa:
+                                try:
+                                    (pasta / nome).unlink()
+                                except OSError:
+                                    pass
                 salvar_fila()
                 return self.enviar(200, {"ok": True})
+
+            if rota == "/api/fila/letra":
+                # trocar entre as até 5 candidatas guardadas, na hora,
+                # sem baixar de novo; a escolha fica salva na música
+                if not pode_cantar(dados.get("token"),
+                                   self.client_address[0]):
+                    return self.enviar(403, {"erro": "trocar a letra é no palco/host ou moderador"})
+                musica = achar(str(dados.get("id") or ""))
+                if not musica:
+                    return self.enviar(404, {"erro": "música não encontrada"})
+                candidatas = candidatas_da_musica(musica)
+                nova = dados.get("candidata")
+                if isinstance(nova, dict) and nova.get("sincronizada"):
+                    candidatas = [nova] + candidatas
+                    indice = 0
+                else:
+                    try:
+                        indice = int(dados.get("indice"))
+                    except (TypeError, ValueError):
+                        return self.enviar(400, {"erro": "escolha uma candidata"})
+                    if not candidatas or not 0 <= indice < len(candidatas):
+                        return self.enviar(400, {"erro": "candidata inválida"})
+                aplicar_candidatas_letra(musica, candidatas, indice=indice)
+                _persistir_letra_musica(musica)
+                salvar_fila()
+                return self.enviar(200, {
+                    "ok": True, "letra": musica.get("letra"),
+                    "letra_info": musica.get("letra_info"),
+                    "indice": musica.get("letra_indice") or 0,
+                    "candidatas": [
+                        {k: c.get(k) for k in
+                         ("id", "artista", "musica", "album", "duracao")}
+                        for c in musica.get("letra_candidatas") or []]})
 
             if rota == "/api/fila/tentar-de-novo":
                 musica = achar(str(dados.get("id") or ""))
@@ -2123,6 +3241,8 @@ class Manipulador(BaseHTTPRequestHandler):
                     "limite_pessoas": normalizar_limite_pessoas(dados.get("limite_pessoas")),
                     "modo_arquivos": modo,
                     "limite_gb": normalizar_limite_gb(dados.get("limite_gb")),
+                    "permitir_importacao_setlist": bool(
+                        dados.get("permitir_importacao_setlist")),
                 }
                 salvar_sessao()
                 recorde_sessao_criada(conta)
@@ -2182,6 +3302,7 @@ class Manipulador(BaseHTTPRequestHandler):
                 atualizar_historico(mid, cantada_em=agora(),
                                     estado_final="cantada")
                 recorde_musica_terminada(entrada, achar(mid))
+                acordar_trabalhador()
                 return self.enviar(200, {"ok": True, "contada": True})
 
             if rota == "/api/historico/readicionar":

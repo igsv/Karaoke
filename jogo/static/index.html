@@ -41,28 +41,93 @@
   .cartao{background:var(--cartao);border-radius:16px;padding:16px;margin-bottom:16px}
   .cartao h2{margin:0 0 12px;font-size:17px}
   .linha{display:flex;gap:8px}.linha input{flex:1;min-width:0}
-  .resultado,.item{display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--borda)}
-  .resultado img,.item img{width:72px;height:54px;object-fit:cover;border-radius:8px;background:#000}
-  .resultado .info,.item .info{flex:1;min-width:0}
-  .titulo{font-weight:600;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+  .resultado,.item{display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap;padding:12px 0;border-bottom:1px solid var(--borda)}
+  .resultado img,.item img{width:72px;height:54px;object-fit:cover;border-radius:8px;background:#000;flex:none}
+  .resultado .info,.item .info{flex:1 1 180px;min-width:0}
+  /* título sempre inteiro, quebrando de linha — nunca picotado/espremido */
+  .titulo{font-weight:700;font-size:16px;line-height:1.35;overflow-wrap:anywhere}
+  .item .selos{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:5px}
+  .item .meta{margin-top:3px;line-height:1.45;overflow-wrap:anywhere}
+  /* botões da fila em linha própria, abaixo do texto: não espremem nada */
+  .item .acoes{display:flex;flex-wrap:wrap;gap:8px;width:100%}
+  .item .acoes button{flex:1 1 auto;min-height:44px}
+  .item .acoes .btn-cantar{flex:2 1 150px;font-size:17px}
+  .item .acoes .btn-favorita{flex:0 0 52px;font-size:18px}
+  .spinner{display:inline-block;width:14px;height:14px;border-radius:50%;border:2px solid var(--borda);border-top-color:var(--destaque);animation:girar .8s linear infinite;vertical-align:-2px;margin-right:6px}
+  @keyframes girar{to{transform:rotate(360deg)}}
+  .barra-progresso{height:5px;border-radius:999px;background:var(--campo);overflow:hidden;margin-top:7px}
+  .barra-progresso i{display:block;height:100%;width:40%;border-radius:999px;background:var(--destaque);animation:andando 1.2s ease-in-out infinite alternate}
+  @keyframes andando{from{transform:translateX(-60%)}to{transform:translateX(220%)}}
+  /* tela de carregamento (abrir o jogo, entrar na sessão, carregar no palco) */
+  #loading{position:fixed;inset:0;z-index:200;background:rgba(10,17,40,.94);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:24px;transition:opacity .3s}
+  #loading.escondido{opacity:0;pointer-events:none}
+  #loading .equalizador{display:flex;gap:6px;align-items:flex-end;height:52px}
+  #loading .equalizador i{width:10px;border-radius:4px;background:var(--destaque);animation:equalizar .9s ease-in-out infinite alternate}
+  #loading .equalizador i:nth-child(1){height:40%;animation-delay:0s}
+  #loading .equalizador i:nth-child(2){height:85%;animation-delay:.15s}
+  #loading .equalizador i:nth-child(3){height:60%;animation-delay:.3s}
+  #loading .equalizador i:nth-child(4){height:100%;animation-delay:.45s}
+  #loading .equalizador i:nth-child(5){height:50%;animation-delay:.6s}
+  @keyframes equalizar{from{transform:scaleY(.35)}to{transform:scaleY(1)}}
+  #loading-texto{font-size:22px;font-weight:800;margin:0}
+  #loading-sub{color:var(--fraco);margin:0;max-width:420px;line-height:1.5}
+  /* registro/login: abas claras de Entrar / Criar conta */
+  .abas-conta{display:flex;background:var(--campo);border:1px solid var(--borda);border-radius:12px;padding:4px;gap:4px;margin-bottom:12px}
+  .abas-conta button{flex:1;background:none;color:var(--fraco);border-radius:9px;padding:10px;min-height:48px;font-size:16px}
+  .abas-conta button.ativa{background:var(--destaque);color:var(--sobre-destaque)}
+  .campo-conta{display:block;margin-bottom:10px}
+  .campo-conta span{display:block;font-size:13px;color:var(--fraco);margin-bottom:4px}
+  .campo-conta input{width:100%;min-height:52px;font-size:17px;padding:12px 14px}
+  #conta-erro{display:none;background:var(--perigo);border-radius:10px;padding:10px 12px;font-size:14px;line-height:1.45;margin:0 0 10px}
+  #btn-conta-principal{width:100%;min-height:48px;font-size:17px}
   .fraco{color:var(--fraco);font-size:13px}
   .estado{font-size:13px;font-weight:700}
   .estado.pronto{color:var(--verde)}.estado.erro{color:var(--vermelho)}
   #palco{position:relative;border-radius:16px;overflow:hidden;background:#000;min-height:480px}
-  #arte{position:absolute;inset:0;background-size:cover;background-position:center;filter:blur(2px);opacity:.55;transition:opacity .3s}
+  #arte{position:absolute;inset:0;background-size:cover;background-position:center;filter:blur(7px) saturate(1.15);transform:scale(1.09);opacity:.62;transition:opacity .3s}
   #veu{position:absolute;inset:0;background:#000;opacity:.45}
   #letra{position:relative;height:480px;overflow-y:auto;padding:180px 24px;text-align:center;scrollbar-width:none}
   #letra::-webkit-scrollbar{display:none}
   #letra p{margin:14px 0;font-size:34px;line-height:1.35;color:#c3d2f5;cursor:pointer;text-shadow:0 2px 8px #000}
   #letra p.atual{color:#fff;font-weight:800;transform:scale(1.06)}
   #letra p.passou{opacity:.45}
+  /* tela "a seguir": contagem de 10s com capa e nome da próxima */
+  #a-seguir{position:absolute;top:0;left:0;right:0;height:480px;z-index:5;display:none;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center;padding:18px;background:rgba(6,10,26,.78)}
+  #a-seguir.visivel{display:flex}
+  #a-seguir img{width:min(185px,55vw);aspect-ratio:1;object-fit:cover;border-radius:18px;box-shadow:0 18px 50px rgba(0,0,0,.6);background:#000}
+  #a-seguir .rotulo{font-size:15px;font-weight:800;letter-spacing:3px;text-transform:uppercase;color:#aebadd}
+  #a-seguir .nome{font-size:clamp(22px,3.4vw,34px);font-weight:800;line-height:1.2;max-width:820px}
+  #a-seguir .quem{color:#c3d2f5;font-size:17px}
+  #a-seguir .contagem{font-size:clamp(48px,8vw,72px);font-weight:900;line-height:1}
+  #a-seguir .estado-espera{font-size:19px;color:#c3d2f5}
+  #a-seguir .barra{width:min(420px,80vw);height:8px;border-radius:999px;background:rgba(255,255,255,.18);overflow:hidden}
+  #a-seguir .barra i{display:block;height:100%;background:var(--destaque);border-radius:999px;transition:width .2s linear}
   #controles{position:relative;background:rgba(6,10,26,.92);padding:14px 16px;display:flex;flex-wrap:wrap;gap:14px;align-items:center}
   #controles label{font-size:13px;color:#aebadd;display:flex;flex-direction:column;gap:4px}
   #controles .fraco{color:#aebadd}
-  #palco.tela-cheia{border-radius:0}
-  #palco.tela-cheia #letra{height:calc(100vh - 120px);padding-top:32vh}
-  #palco.esconder #controles{display:none}
-  #palco.esconder #letra{height:100vh}
+  /* fullscreen pra sempre: entra com um clique do host e se mantém
+     de música pra música (contagem incluída); controles só aparecem
+     ao mexer o mouse/toque e somem sozinhos */
+  #palco.tela-cheia{border-radius:0;height:100vh;width:100vw}
+  #palco.tela-cheia #letra{height:100vh;padding-top:36vh}
+  #palco.tela-cheia #a-seguir{height:100vh}
+  #palco.tela-cheia #controles{position:absolute;left:0;right:0;bottom:0;z-index:8;transition:opacity .3s}
+  #palco.tela-cheia.esconder #controles{opacity:0;pointer-events:none}
+  #palco.tela-cheia.esconder{cursor:none}
+  /* barrinha de votação: pequenininha embaixo, sem pegar a letra */
+  #barra-votacao{position:absolute;left:50%;transform:translateX(-50%);
+    bottom:calc(var(--controles-h,120px) + 12px);z-index:6;display:none;
+    align-items:center;gap:10px;background:rgba(6,10,26,.82);
+    border:1px solid var(--borda);border-radius:999px;padding:7px 16px;
+    font-size:14px;font-weight:700;white-space:nowrap;pointer-events:none;
+    max-width:94%}
+  #barra-votacao.visivel{display:flex}
+  #barra-votacao .trilho{width:90px;height:6px;border-radius:999px;background:rgba(255,255,255,.18);overflow:hidden}
+  #barra-votacao .trilho i{display:block;height:100%;background:var(--verde);border-radius:999px;transition:width .3s}
+  #palco.tela-cheia #barra-votacao{bottom:20px}
+  #palco.tela-cheia:not(.esconder) #barra-votacao{bottom:calc(var(--controles-h,120px) + 12px)}
+  #btn-voltar-fullscreen{position:absolute;right:14px;bottom:calc(var(--controles-h,120px) + 12px);
+    z-index:7;display:none;opacity:.92}
   #qr{text-align:center}
   #qr img{width:180px;height:180px;background:#fff;border-radius:12px;padding:6px}
   dialog{background:var(--cartao);color:var(--texto);border:none;border-radius:16px;max-width:560px;width:92vw}
@@ -84,6 +149,44 @@
   .recorde{background:var(--campo);border:1px solid var(--borda);border-radius:12px;padding:12px;text-align:center}
   .recorde .numero{font-size:34px;font-weight:800;line-height:1.1;color:var(--texto)}
   .recorde .rotulo{color:var(--fraco);font-size:12px;margin-top:4px}
+  /* setlists: pastinhas nomeadas na conta, pensadas pro celular */
+  .setlist{border:1px solid var(--borda);border-radius:14px;padding:12px;margin-bottom:12px;background:var(--campo)}
+  .setlist h3{margin:0;font-size:18px;overflow-wrap:anywhere}
+  .setlist .acoes{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+  .setlist .acoes button{flex:1 1 auto;min-height:48px}
+  .setlist-musica{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--borda)}
+  .setlist-musica img,.capa-fila{width:72px;height:54px;object-fit:cover;border-radius:8px;background:var(--secundario);flex:none}
+  .setlist-musica .info{flex:1;min-width:0}
+  .setlist-musica button{min-height:44px}
+  .capa-placeholder{display:flex;align-items:center;justify-content:center;font-size:24px;color:var(--fraco)}
+  #btn-embaralhar{width:100%;min-height:48px;margin-bottom:8px}
+  /* palco desprendido (/palco): só o recorte do palco, pra TV */
+  body.palco-desprendido header,body.palco-desprendido main>section:first-child,
+  body.palco-desprendido .guia,body.palco-desprendido footer,
+  body.palco-desprendido #loading{display:none}
+  body.palco-desprendido main{display:block;padding:0}
+  body.palco-desprendido #palco{height:100vh;border-radius:0}
+  body.palco-desprendido #letra{height:100vh;padding-top:36vh}
+  body.palco-desprendido #a-seguir{height:100vh}
+  body.palco-desprendido #controles{position:absolute;left:0;right:0;bottom:0;z-index:8;transition:opacity .3s}
+  body.palco-desprendido #palco.esconder #controles{opacity:0;pointer-events:none}
+  body.palco-desprendido #barra-votacao{bottom:20px}
+  body.palco-desprendido #palco:not(.esconder) #barra-votacao{bottom:calc(var(--controles-h,120px) + 12px)}
+  #btn-desprender-tv{position:absolute;inset:0;z-index:9;display:none;
+    flex-direction:column;align-items:center;justify-content:center;gap:14px;
+    background:rgba(6,10,26,.88);color:var(--texto);font-size:26px;border-radius:0}
+  body.palco-desprendido #btn-desprender-tv.visivel{display:flex}
+  #mic{margin-top:10px;padding:10px 12px;border:1px solid var(--borda);
+    border-radius:12px;background:rgba(20,33,61,.65)}
+  #mic .linha{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  #mic select{max-width:260px;padding:8px;border-radius:8px;
+    background:var(--campo);color:var(--texto);border:1px solid var(--borda)}
+  #mic-vu{height:12px;border-radius:99px;background:#0d1730;overflow:hidden;
+    flex:1;min-width:120px}
+  #mic-vu-nivel{height:100%;width:0%;border-radius:99px;
+    background:linear-gradient(90deg,#2fbf71 60%,#f5c542 82%,#ff5a5a)}
+  #mic-status{font-size:13px;color:var(--suave);margin-top:6px}
+  #mic-latencia{font-size:13px;margin-top:4px}
   .botao-link{background:var(--secundario);color:var(--texto);border-radius:10px;padding:10px 12px;font-weight:600;text-decoration:none;font-size:16px;white-space:nowrap}
   .guia{max-width:920px;margin:0 auto;padding:4px 16px 10px}
   .guia>h2{font-size:22px;margin:10px 0 4px}
@@ -105,8 +208,13 @@
 </style>
 </head>
 <body>
+<div id="loading" role="status" aria-live="polite">
+  <div class="equalizador" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+  <p id="loading-texto">Carregando o palco…</p>
+  <p id="loading-sub">Abrindo o Karaokê da Galera 🎤</p>
+</div>
 <header>
-  <h1>🎤 Karaokê da Galera</h1><span class="fraco">v1.3.0</span>
+  <h1>🎤 Karaokê da Galera</h1><span class="fraco">v1.0.5</span>
   <div class="espaco"></div>
   <label class="fraco">Seu nome
     <input id="nome" placeholder="Ex.: Igor" maxlength="40" required>
@@ -118,6 +226,7 @@
   <a class="botao-link" href="#como-jogar" title="Guia completo do jogo, com imagens de exemplo">❓ Como jogar</a>
   <button class="secundario" id="btn-pasta-menu" style="display:none" title="Abrir a pasta de músicas no explorador de arquivos">📁 Pasta de músicas</button>
   <button class="secundario" id="btn-encerrar-menu" style="display:none" title="Encerrar a noite e fechar o jogo">🌙 Encerrar noite</button>
+  <button class="secundario" id="btn-menu-musica" style="display:none" title="Mutar a música de fundo do menu">🔊 Música do menu</button>
   <div id="tema-caixa">
     <button id="btn-tema" title="Tema: claro, escuro ou seguir o sistema" aria-label="Escolher tema" aria-haspopup="true">🌙</button>
     <div id="menu-tema" role="menu">
@@ -156,6 +265,7 @@
         <p class="fraco" style="margin:10px 0 4px">Arquivos das músicas</p>
         <label style="display:block"><input type="radio" name="novo-modo" value="temporario"> ⏳ Temporários — entrou música nova, os arquivos da anterior são excluídos (não enche o armazenamento)</label>
         <label style="display:block"><input type="radio" name="novo-modo" value="fixo" checked> 💾 Baixados/fixos — ficam no disco; ao fechar, o jogo pergunta se deseja salvar</label>
+        <label style="display:block;margin-top:10px"><input type="checkbox" id="nova-sessao-importacao"> 📂 Permitir importação de setlist — a galera pode subir a setlist dela inteira pra fila pelo celular</label>
         <p class="aviso">Limite de pessoas: mínimo 1, sem máximo (0 ou negativo vira 1 sozinho). Batido o limite de GB das salvas, as próximas músicas entram na regra temporária. Por enquanto é só local: nada de host online.</p>
       </div>
       <div class="linha" style="justify-content:center;flex-wrap:wrap">
@@ -175,15 +285,20 @@
     <div class="cartao" id="cartao-conta">
       <h2>👤 Minha conta</h2>
       <div id="conta-deslogado">
-        <div class="linha" style="flex-wrap:wrap">
-          <input id="conta-usuario" placeholder="Usuário (qualquer caractere)" autocomplete="username" maxlength="40">
-          <input id="conta-senha" type="password" placeholder="Senha" autocomplete="current-password">
+        <div class="abas-conta" role="tablist">
+          <button id="aba-conta-entrar" class="ativa" type="button">Entrar</button>
+          <button id="aba-conta-criar" type="button">Criar conta</button>
         </div>
-        <div class="linha" style="margin-top:8px">
-          <button id="btn-conta-entrar">Entrar</button>
-          <button class="secundario" id="btn-conta-criar">Criar conta</button>
-        </div>
-        <p class="aviso">Usuário é único (não pode repetir). A conta guarda suas músicas favoritas neste PC do host. Sem recuperação de senha por enquanto — guarde bem a sua!</p>
+        <p id="conta-dica" class="aviso" style="margin-top:0">Já tem conta neste PC? Entre com seu usuário e senha. Primeira vez? Toque em “Criar conta” aqui em cima — é rapidinho.</p>
+        <p id="conta-erro" role="alert"></p>
+        <label class="campo-conta"><span>Usuário</span>
+          <input id="conta-usuario" placeholder="Ex.: Igor 🎤 (qualquer caractere)" autocomplete="username" maxlength="40">
+        </label>
+        <label class="campo-conta"><span>Senha</span>
+          <input id="conta-senha" type="password" placeholder="Sua senha (mínimo 4 caracteres)" autocomplete="current-password">
+        </label>
+        <button id="btn-conta-principal" type="button">Entrar</button>
+        <p class="aviso">O registro é aqui mesmo: usuário único (não pode repetir) + senha. A conta guarda suas favoritas e recordes neste PC do host. Sem recuperação de senha por enquanto — guarde bem a sua!</p>
       </div>
       <div id="conta-logado" style="display:none">
         <p style="margin:4px 0">Logado como <strong id="conta-nome"></strong> ⭐</p>
@@ -195,6 +310,17 @@
       <h2>⭐ Minhas favoritas</h2>
       <div id="favoritas"><p class="fraco">Nenhuma favorita ainda. Toque na ⭐ numa música da busca ou da fila.</p></div>
       <p class="aviso">Um clique em “Adicionar à fila” e ela entra na sessão, sem pesquisar de novo.</p>
+    </div>
+
+    <div class="cartao" id="cartao-setlists" style="display:none">
+      <h2>📂 Minhas setlists</h2>
+      <p class="aviso" style="margin-top:0">Pastinhas com nome pras músicas que você quer jogar (ex.: “músicas do rolê de Natal”). Criar a pasta não baixa nada — baixar só quando importar pra uma sala.</p>
+      <form class="linha" id="form-setlist">
+        <input id="nova-setlist-nome" placeholder="Nome da setlist…" maxlength="80" autocomplete="off">
+        <button type="submit" id="btn-criar-setlist">Criar pasta</button>
+      </form>
+      <p class="fraco" id="setlist-importacao-estado"></p>
+      <div id="setlists"><p class="fraco">Nenhuma setlist ainda. Crie uma pastinha aqui em cima 🎶</p></div>
     </div>
 
     <div class="cartao" id="cartao-recordes" style="display:none">
@@ -215,6 +341,8 @@
 
     <div class="cartao">
       <h2>🎶 Fila</h2>
+      <button class="secundario" id="btn-embaralhar" style="display:none" title="Misturar as músicas que ainda não tocaram (host e moderadores)">🔀 Embaralhar a fila (shuffle)</button>
+      <p class="fraco" id="fila-fundo-aviso">⬇️ O jogo baixa em segundo plano o tempo todo: as próximas duas ficam engatilhadas pra trocar, e o resto continua baixando enquanto a música da vez toca.</p>
       <div id="fila"><p class="fraco">Ninguém pediu nada ainda. Seja o primeiro!</p></div>
     </div>
 
@@ -231,10 +359,26 @@
   <section>
     <div id="palco">
       <div id="arte"></div><div id="veu"></div>
-      <div id="letra"><p class="atual">Escolha uma música pronta na fila 🎤</p></div>
+      <div id="letra"><p class="atual">Peça uma música na fila — ela entra sozinha 🎤</p></div>
+      <div id="a-seguir" role="status" aria-live="polite">
+        <div class="rotulo">▶ A seguir</div>
+        <img id="a-seguir-capa" alt="Capa da próxima música">
+        <div class="nome" id="a-seguir-nome"></div>
+        <div class="quem" id="a-seguir-quem"></div>
+        <div class="contagem" id="a-seguir-contagem">10</div>
+        <div class="estado-espera" id="a-seguir-estado"></div>
+        <div class="barra"><i id="a-seguir-barra" style="width:100%"></i></div>
+      </div>
+      <div id="barra-votacao" role="status" aria-live="polite">
+        <span id="barra-votacao-texto"></span>
+        <span class="trilho"><i id="barra-votacao-progresso" style="width:0%"></i></span>
+      </div>
+      <button class="secundario" id="btn-voltar-fullscreen">⛶ Voltar à tela cheia</button>
+      <button id="btn-desprender-tv">📺 Palco desprendido<br>
+        <span style="font-size:17px;font-weight:500">Arraste esta janela pra TV e toque aqui pra tela cheia + som.<br>O áudio toca só aqui; a janela principal comanda fila, volumes e pausa.</span>
+      </button>
       <div id="controles">
-        <button id="btn-tocar">▶ Cantar</button>
-        <button class="secundario" id="btn-parar">⏹</button>
+        <button id="btn-pausar" style="display:none">⏸ Pausar</button>
         <button class="secundario" id="btn-votar-pular" style="display:none">⏭️ Votar para pular</button>
         <button class="perigo" id="btn-pular" style="display:none">⏭️ Pular agora</button>
         <span class="fraco" id="agora"></span>
@@ -250,6 +394,26 @@
         </span>
         <button class="secundario" id="btn-letra">Trocar letra</button>
         <button class="secundario" id="btn-arte">Trocar fundo</button>
+        <div id="mic" style="display:none">
+          <div class="linha">
+            <button class="secundario" id="btn-mic">🎤 Ligar microfone</button>
+            <button class="secundario" id="btn-mic-mudo" style="display:none">🔇 Mudo rápido</button>
+            <select id="mic-dispositivo" title="Dispositivo de entrada"></select>
+            <label>Volume do mic <input type="range" id="vol-mic" min="0" max="150" value="100"></label>
+            <label><input type="checkbox" id="mic-reverb"> Eco/reverb leve</label>
+          </div>
+          <div class="linha" style="margin-top:8px">
+            <span style="font-size:13px">Sinal:</span>
+            <div id="mic-vu"><div id="mic-vu-nivel"></div></div>
+          </div>
+          <div id="mic-status">Microfone desligado. Ao ligar, o jogo detecta
+            os dispositivos e escolhe o melhor automaticamente.</div>
+          <div id="mic-latencia"></div>
+          <div style="font-size:12px;color:var(--suave);margin-top:4px">
+            ⚠ Pra não dar microfonia (feedback), use fone ou afaste o
+            microfone da caixa e não aponte ele pra ela.</div>
+        </div>
+        <button class="secundario" id="btn-desprender" style="display:none" title="Abrir só o palco numa janela separada, pra arrastar pra TV">🪟 Desprender palco</button>
         <button class="secundario" id="btn-tela">⛶ Tela cheia</button>
       </div>
     </div>
@@ -267,6 +431,7 @@
       <li>🏠 <strong>É local de propósito:</strong> nada de host online por enquanto. Quem não está na casa não entra na sala.</li>
       <li>🪟 <strong>O site é só vitrine:</strong> a página na internet serve para baixar o <strong>launcher</strong> ou a versão <strong>portable</strong>. O jogo de verdade roda no PC do host.</li>
       <li>🎶 A música é baixada, a voz é separada do instrumental e a letra sincronizada aparece no palco.</li>
+      <li>🎧 <strong>Música de fundo no menu:</strong> igual ao Clone Hero, ao entrar no jogo a tela do host olha as músicas já baixadas na biblioteca e deixa uma tocando baixinho, embaralhada, enquanto a galera está no menu — ela pausa quando o palco começa e volta ao sair dele. O botão <strong>🔊/🔇 Música do menu</strong> no topo muta/desmuta (a escolha fica salva no aparelho). Se ainda não tiver nenhuma música baixada, é silêncio total, sem erro. Como o navegador só libera som depois de um clique/toque na página, a música de fundo começa na primeira interação.</li>
     </ul>
   </details>
 
@@ -284,7 +449,7 @@
       <svg viewBox="0 0 440 240" role="img" aria-label="Exemplo da janela do launcher com o quadrinho de patch notes">
         <rect class="m-fundo" width="440" height="240" rx="12"/>
         <text class="m-texto" x="20" y="36" font-size="19" font-weight="800">🎤 Karaokê da Galera</text>
-        <text class="m-fraco" x="20" y="58" font-size="12">Instalado: v1.3.0 · Publicado: v1.4.0</text>
+        <text class="m-fraco" x="20" y="58" font-size="12">Instalado: v1.0.4 · Publicado: v1.0.5</text>
         <rect class="m-caixa" x="20" y="74" width="180" height="86" rx="10"/>
         <text class="m-texto" x="34" y="98" font-size="14" font-weight="700">👤 Minha conta</text>
         <rect class="m-fundo" x="34" y="108" width="152" height="22" rx="6"/>
@@ -309,12 +474,13 @@
   </details>
 
   <details>
-    <summary>👤 Conta, favoritas e recordes</summary>
+    <summary>👤 Conta, favoritas, setlists e recordes</summary>
     <ul>
       <li>📝 <strong>Criar conta é rapidinho:</strong> escolha um <strong>usuário único</strong> (não pode repetir; aceita qualquer caractere) e uma <strong>senha</strong>. A senha fica guardada com segurança, nunca em texto puro.</li>
       <li>⚠️ <strong>Sem recuperação de senha por enquanto</strong> (isso é plano futuro, com e-mail). Guarde bem a sua!</li>
       <li>🏠 Nesta fase a conta mora no <strong>PC do host</strong>: suas favoritas e recordes vivem ali. Trocou de casa/host, a conta não acompanha (ainda).</li>
       <li>⭐ <strong>Favoritas:</strong> toque na ⭐ numa música da busca ou da fila para guardar. Numa sessão, é <strong>um clique em “Adicionar à fila”</strong> e ela entra — sem pesquisar de novo.</li>
+      <li>📂 <strong>Setlists:</strong> além de favoritar, você cria <strong>pastinhas com nome</strong> (ex.: “músicas do rolê de Natal”) e guarda as músicas que quer jogar, da busca, das favoritas ou da fila. Criar a pasta <strong>não baixa nada</strong>. No dia do rolê, se o host ligou <strong>“permitir importação de setlist”</strong> ao criar a sala, aparece no seu celular o botão de <strong>importar a setlist inteira</strong> pra fila, no seu nome.</li>
       <li>🏆 <strong>Recordes:</strong> sessões criadas como host, gente simultânea na sua sala, pessoas diferentes que já entraram, músicas cantadas, maior noite, música mais pedida e mais. É estatística das suas noites, <strong>não é pontuação</strong> de karaokê.</li>
       <li>🎤 <strong>Tudo só vale cantada até o final:</strong> a música precisa chegar ao fim no palco para contar nas cantadas, nas tocadas nas suas salas e na maior sessão. <strong>Pular não conta</strong> em nenhum dos três — nem por voto, nem no skip forçado.</li>
     </ul>
@@ -327,6 +493,7 @@
       <li>👤 <strong>Logue com a sua conta</strong> no jogo — você fica registrado como dono da sessão.</li>
       <li>🏷️ Dê um <strong>nome à sessão</strong>, do jeito que quiser (ex.: “Noite do Leo”).</li>
       <li>🎟️ Escolha como a galera entra — o que aparece na sua tela: <strong>só código</strong>, <strong>só QR Code</strong> ou <strong>código e QR Code</strong>. O código tem 3 letras + 3 números (ex.: ABC123).</li>
+      <li>📂 Ligue <strong>“permitir importação de setlist”</strong> se quiser que a galera suba as setlists dela inteiras pra fila pelo celular. Desligado, ninguém importa — só pedido um por um.</li>
       <li>👥 Defina o <strong>limite de pessoas</strong>: mínimo 1, sem máximo. Colocou 0 ou número negativo? O jogo ajusta para 1 sozinho, sem crashar. Sala cheia recusa quem tentar entrar, com mensagem clara.</li>
       <li>🔁 Criar uma sessão nova invalida o código anterior.</li>
     </ul>
@@ -390,11 +557,14 @@
     <summary>📱 Convidado: entrando e pedindo música</summary>
     <ul>
       <li>🎟️ Entre pelo celular no <strong>mesmo Wi-Fi</strong>, com o <strong>código</strong> da tela do PC (ou escaneando o <strong>QR Code</strong>) e o seu <strong>nome</strong> — os dois são obrigatórios.</li>
-      <li>🔎 Busque a música, ouça a prévia se quiser, e toque em <strong>Adicionar</strong>. Ela baixa, separa a voz e fica pronta na fila.</li>
+      <li>🔎 Busque a música, ouça a prévia se quiser, e toque em <strong>Adicionar</strong>. Ela baixa, separa a voz e fica pronta na fila. Se for <strong>versão ao vivo</strong>, a letra pode dessincronizar (no show cantam diferente) e a remoção da voz pode ficar imperfeita — o resultado na busca avisa discretamente.</li>
       <li>🎶 Você vê a <strong>fila inteira</strong>: a posição de cada música (#1, #2…), quem pediu, o que está <strong>tocando agora</strong> e o que vem <strong>a seguir</strong> — inclusive onde estão as suas.</li>
       <li>🗑️ Você pode apagar <strong>só as suas</strong> músicas. Quem apaga qualquer uma é o <strong>moderador</strong> e o <strong>host</strong>.</li>
-      <li>⏭️ <strong>Voto para pular:</strong> não aguentou a música do palco? Vote pelo celular. Se a <strong>maioria dos presentes</strong> votar, pula para a próxima. Moderador e host pulam direto, sem votação.</li>
+      <li>⏭️ <strong>Voto para pular:</strong> não aguentou a música do palco? Vote pelo celular. Aprovação com <strong>60% dos presentes, arredondando para cima</strong> (3 presentes = 2 votos, 5 = 3, 10 = 6) — a tela mostra quantos votos já tem e quantos precisa. Aprovou, pula e entra a contagem da próxima. Moderador e host pulam direto, sem votação.</li>
       <li>⭐ Logado na sua conta, suas <strong>favoritas</strong> entram na fila com um clique.</li>
+      <li>📂 Se a sala permite, suas <strong>setlists</strong> também: um toque em <strong>“Importar pra sala”</strong> e a pastinha inteira entra na fila no seu nome. A <strong>capa de cada música</strong> aparece na miniatura da fila.</li>
+      <li>🔀 <strong>Shuffle:</strong> host e moderadores podem embaralhar a fila pra misturar as setlists de todo mundo — a música do palco e as que já tocaram não se mexem.</li>
+      <li>⬇️ <strong>Download em segundo plano pra sempre:</strong> enquanto a galera pede música, o jogo já vai baixando e separando. As <strong>próximas duas</strong> ficam engatilhadas pra trocar sem espera, e o resto continua baixando inclusive enquanto a música da vez toca.</li>
     </ul>
     <figure>
       <svg viewBox="0 0 440 230" role="img" aria-label="Exemplo da fila com posição, tocando agora e a seguir">
@@ -424,10 +594,17 @@
   <details>
     <summary>🎤 Palco: letra, sincronia e volumes</summary>
     <ul>
-      <li>🎵 A <strong>letra sincronizada</strong> rola no palco e a linha atual fica destacada, com a capa do álbum ao fundo.</li>
-      <li>⏱️ Letra adiantada ou atrasada? <strong>Clique na linha que está sendo cantada agora</strong>, ou ajuste com os botões <strong>−0,5s / +0,5s</strong>. Também dá para trocar a letra se ela vier errada.</li>
+      <li>▶️ <strong>Sem botão de cantar: é automático.</strong> Enquanto houver música na fila, acabou uma começa a <strong>contagem de 10 segundos</strong> mostrando a <strong>capa e o nome da próxima</strong> (“a seguir”) e, zerando, <strong>play sozinho</strong> — em sequência, sem ninguém apertar nada. A primeira da noite entra do mesmo jeito quando ficar pronta; se a próxima ainda estiver baixando/separando, a tela espera mostrando o estado e a contagem só começa quando ela estiver pronta.</li>
+      <li>⏸️ <strong>Pausar/retomar:</strong> host e moderadores têm o botão de pausa no palco (congela a música e também a contagem). Usuário comum não pausa — o caminho dele é o voto para pular.</li>
+      <li>🎵 A <strong>letra sincronizada</strong> rola no palco e a linha atual fica destacada, com a <strong>capa do álbum desfocada ao fundo</strong> (sem capa, entra a imagem do vídeo; o controle <strong>Fundo</strong> escurece mais ou menos pra letra ficar sempre legível).</li>
+      <li>⏱️ Letra adiantada ou atrasada? <strong>Clique na linha que está sendo cantada agora</strong>, ou ajuste com os botões <strong>−0,5s / +0,5s</strong>. Também dá para trocar a letra se ela vier errada: o jogo guarda <strong>até 5 letras candidatas</strong> (as melhores, ranqueadas — a melhor já vem aplicada) e no botão <strong>“Trocar letra”</strong> do palco/host dá pra mudar <strong>na hora, sem baixar de novo</strong>, vendo de onde veio cada uma (artista/música/duração). A escolha fica salva naquela música.</li>
+      <li>🎤 <strong>Um disclaimer rapidinho:</strong> música <strong>ao vivo</strong> pode não ter letra que sincronize direito, porque no show os caras cantam diferente toda hora. E <strong>tirar a voz do vocalista nem sempre sai perfeito</strong> — a qualidade varia com a mixagem: pode sobrar backing vocal ou vazar um pouco da voz original. Nada que trave a noite, só pra ninguém estranhar.</li>
       <li>🔊 Volumes separados: <strong>instrumental</strong>, <strong>voz original</strong> (para dar uma ajudinha) e <strong>backing vocal</strong>. Tem ainda tamanho da letra e escurecimento do fundo.</li>
-      <li>⛶ <strong>Tela cheia</strong> esconde os controles; mexa o mouse que eles voltam. Perfeito para a TV.</li>
+      <li>⏭️ <strong>Votação visível no palco:</strong> quando alguém vota para pular, aparece uma <strong>barrinha pequenininha embaixo</strong>, sem pegar a letra, mostrando os votos atuais e os necessários (60% dos presentes). Sem votação aberta, ela some.</li>
+      <li>🪟 <strong>Desprender o palco (notebook + TV):</strong> o botão <strong>“Desprender palco”</strong> abre só o recorte do palco (música, letra, contagem, barrinha de votação) numa <strong>janela separada</strong> — arraste para a TV e dê tela cheia nela. Na telinha do notebook fica o <strong>setup</strong>: fila, QR Code, volumes, pausa, skip e painel, tudo comandando a janela da TV. O <strong>áudio toca só na janela desprendida</strong> (sem som duplicado); fechou ela, a principal retoma o palco em poucos segundos.</li>
+      <li>🎤 <strong>Retorno de microfone:</strong> no palco do host (ou na janela desprendida da TV), <strong>“Ligar microfone”</strong> faz a voz de quem canta sair na caixa junto com a música, com latência mínima. O jogo <strong>detecta os microfones automaticamente</strong> e escolhe o melhor (evitando dispositivos virtuais/loopback), mostra qual está usando e um <strong>medidor de sinal (VU)</strong> ao vivo; dá pra trocar na mão, ajustar o volume, ligar um <strong>eco/reverb leve</strong> (desligado por padrão) e usar o <strong>mudo rápido</strong>. Ele também <strong>mede e mostra a latência em milissegundos</strong> (ótimo / perceptível / alto) e <strong>se autorregula sozinho, o tempo todo</strong>: se o atraso subir ou o dispositivo degradar, o jogo reajusta sem pedir nada — recria o caminho de áudio com buffer menor, desliga processamentos que atrasam e troca pra um microfone melhor se precisar — só com um avisinho discreto do que fez. <strong>O jogador só liga o microfone e canta</strong>, sem esse tipo de problema na mão dele — é estimativa do caminho digital, sem prometer zero delay: interface com ASIO no Windows reduz muito, microfone USB comum pode ter alguns ms. Se tirar/trocar o microfone no meio da noite, ele tenta reconectar no padrão. Pra não dar microfonia, use fone ou afaste o mic da caixa.</li>
+      <li>🔇 <strong>Voz principal sempre mutada:</strong> ao carregar qualquer música, o volume da voz original começa em <strong>0</strong>, obrigatoriamente — ninguém precisa mutar a cada música. O host pode subir naquela música se quiser ajudar; a próxima volta mutada. O backing vocal começa em 100, como antes.</li>
+      <li>⛶ <strong>Tela cheia pra sempre:</strong> um clique do host liga o fullscreen e ele <strong>se mantém de música para música</strong>, inclusive na contagem da próxima, sem voltar a mostrar configurações. Os controles aparecem só ao mexer o mouse/toque e somem sozinhos. Se o navegador sair da tela cheia, aparece um botão discreto para voltar. Perfeito para a TV.</li>
       <li>🌙 O botão de sol/lua no canto superior troca o tema: <strong>claro</strong>, <strong>escuro</strong> (azul-marinho, o padrão) ou <strong>seguir o sistema</strong>. A escolha fica salva no aparelho.</li>
     </ul>
     <figure>
@@ -437,7 +614,7 @@
         <text x="220" y="104" font-size="24" font-weight="800" fill="#ffffff" text-anchor="middle">🎤 a linha de agora, destacada</text>
         <text x="220" y="144" font-size="17" fill="#c3d2f5" text-anchor="middle">a próxima linha vem aí…</text>
         <rect x="20" y="172" width="400" height="34" rx="9" fill="#0d1730"/>
-        <text x="220" y="194" font-size="12" fill="#aebadd" text-anchor="middle">▶ Cantar · ⏭️ Votar para pular · −0,5s 0,0s +0,5s · ⛶ Tela cheia</text>
+        <text x="220" y="194" font-size="12" fill="#aebadd" text-anchor="middle">⏸ Pausar · ⏭️ Votar para pular · −0,5s 0,0s +0,5s · ⛶ Tela cheia</text>
       </svg>
       <figcaption>Exemplo: o palco com a letra sincronizada e os controles embaixo.</figcaption>
     </figure>
@@ -451,7 +628,10 @@
       <tr><td><strong>Entrar e pedir música</strong></td><td>✅</td><td>✅</td><td>✅</td></tr>
       <tr><td><strong>Ver a fila toda e o “a seguir”</strong></td><td>✅</td><td>✅</td><td>✅</td></tr>
       <tr><td><strong>Apagar música da fila</strong></td><td>só as próprias</td><td>qualquer uma</td><td>qualquer uma</td></tr>
-      <tr><td><strong>Pular a música do palco</strong></td><td>votando (maioria pula)</td><td>direto, à força</td><td>direto, à força</td></tr>
+      <tr><td><strong>Importar a própria setlist</strong></td><td>✅ se o host permitiu</td><td>✅ se o host permitiu</td><td>liga/desliga na sala</td></tr>
+      <tr><td><strong>Pausar/retomar o palco</strong></td><td>—</td><td>✅</td><td>✅</td></tr>
+      <tr><td><strong>Dar shuffle na fila</strong></td><td>—</td><td>✅</td><td>✅</td></tr>
+      <tr><td><strong>Pular a música do palco</strong></td><td>votando (60% dos presentes pula)</td><td>direto, à força</td><td>direto, à força</td></tr>
       <tr><td><strong>Criar sessão, nome, entrada e limites</strong></td><td>—</td><td>—</td><td>✅</td></tr>
       <tr><td><strong>Ver quem está na sessão e promover moderador</strong></td><td>—</td><td>—</td><td>✅</td></tr>
       <tr><td><strong>Pasta de músicas e encerrar a noite</strong></td><td>—</td><td>—</td><td>✅</td></tr>
@@ -460,7 +640,7 @@
     <p class="fraco">Resumo da noite: host loga, cria a sessão e mostra o código/QR → galera entra pelo celular e pede música → fila anda, palco canta até o final (pular não conta nos recordes!) → host encerra a noite e decide se salva as músicas. Boa cantoria! 🎤</p>
   </details>
 </section>
-<footer style="text-align:center;padding:10px;font-size:11px;color:var(--fraco)">Karaokê da Galera v1.3.0 · © 2026 Igor Gabriel de Souza Vieira</footer>
+<footer style="text-align:center;padding:10px;font-size:11px;color:var(--fraco)">Karaokê da Galera v1.0.5 · © 2026 Igor Gabriel de Souza Vieira</footer>
 
 <dialog id="dialogo"><div id="dialogo-conteudo"></div>
   <p style="text-align:right"><button class="secundario" onclick="document.getElementById('dialogo').close()">Fechar</button></p>
@@ -469,9 +649,39 @@
 <audio id="audio-inst" preload="auto"></audio>
 <audio id="audio-vocal" preload="auto"></audio>
 <audio id="audio-backing" preload="auto"></audio>
+<audio id="audio-menu" preload="none"></audio>
 
 <script>
 const $ = id => document.getElementById(id);
+// /palco = janela desprendida só do palco (TV); principal = setup
+const PALCO_DESPRENDIDO = location.pathname === '/palco' ||
+  new URLSearchParams(location.search).get('palco') === '1';
+if(PALCO_DESPRENDIDO) document.body.classList.add('palco-desprendido');
+
+// ---------- tela de carregamento ("loadzinho")
+// Aparece ao abrir o jogo, ao entrar na sessão e ao carregar música no
+// palco. Nunca trava a tela: some sozinha no prazo, mesmo se algo demorar.
+let loadingTimer = null, loadingDesde = 0;
+function mostrarLoading(texto, sub, prazoMs){
+  $('loading-texto').textContent = texto || 'Carregando…';
+  $('loading-sub').textContent = sub || '';
+  $('loading').classList.remove('escondido');
+  loadingDesde = Date.now();
+  clearTimeout(loadingTimer);
+  loadingTimer = setTimeout(esconderLoading, prazoMs || 6000); // trava nunca
+}
+function esconderLoading(){
+  clearTimeout(loadingTimer);
+  // tempo mínimo curtinho pra não piscar
+  const espera = Math.max(0, 350 - (Date.now() - loadingDesde));
+  setTimeout(() => $('loading').classList.add('escondido'), espera);
+}
+mostrarLoading('Carregando o palco…', 'Abrindo o Karaokê da Galera 🎤', 5000);
+const abertura = {sessao:false, fila:false};
+function aberturaPronta(parte){
+  abertura[parte] = true;
+  if(abertura.sessao && abertura.fila) esconderLoading();
+}
 
 // ---------- tema: claro / escuro (padrão, azul-marinho) / seguir o sistema
 const sistemaClaro = window.matchMedia ? matchMedia('(prefers-color-scheme: light)') : null;
@@ -505,7 +715,11 @@ const token = localStorage.getItem('karaoke-token') || (()=>{const t=Math.random
 $('nome').value = localStorage.getItem('karaoke-nome') || '';
 $('nome').addEventListener('input', e => localStorage.setItem('karaoke-nome', e.target.value));
 
-let fila = [], atual = null, linhas = [], ajuste = 0, linhaAtual = -1;
+let fila = [], atual = null, sessaoAtual = null, podeEmbaralhar = false, linhas = [], ajuste = 0, linhaAtual = -1, palcoAtivo = false;
+// música de fundo do menu (estilo Clone Hero): só na tela do host
+let menuMusicas = [], menuFila = [], menuAtual = null, menuInteragiu = false;
+let menuCarregado = false, menuUltimaBusca = 0, menuMudo = false;
+try{ menuMudo = localStorage.getItem('karaoke-menu-musica-mudo') === '1'; }catch(e){}
 const ESTADOS = {aguardando:'⏳ na fila de processamento', baixando:'⬇️ baixando…', separando:'✂️ separando o vocal… (pode demorar)', detectando:'🎼 detectando a escala…', pronto:'✅ pronto pra cantar', erro:'❌ deu erro'};
 
 async function api(rota, opcoes){
@@ -562,20 +776,26 @@ async function detectarDispositivo(){
   return nav || '';
 }
 detectarDispositivo().then(d => { dispositivoCache = d; entrarNaSessao(); });
-async function entrarNaSessao(){
+async function entrarNaSessao(mostrar){
   const nome = $('nome').value.trim(), codigo = $('codigo').value.trim().toUpperCase();
   if(!nome || !codigo || entrando) return;
   entrando = true;
+  // loadzinho só na entrada de verdade (digitar o código/logar), nunca no
+  // heartbeat de presença que roda sozinho a cada 15s
+  if(mostrar) mostrarLoading('Entrando na sessão…', 'Conectando você à noite 🎟️', 4000);
   try{
     const d = await post('/api/entrar', {quem: nome, codigo, token, dispositivo: dispositivoCache, conta_token: contaToken || ''});
     meuTipo = d.usuario.tipo; atualizarFila();
   }catch(e){ /* código ainda inválido/sem sessão: tenta de novo no próximo ciclo */ }
+  finally{ if(mostrar) esconderLoading(); }
   entrando = false;
 }
-setInterval(entrarNaSessao, 15000); // presença: host vê quem está na sessão agora
+setInterval(() => entrarNaSessao(false), 15000); // presença: host vê quem está na sessão agora
 let entrarTimer;
 ['nome','codigo'].forEach(id => $(id).addEventListener('input', () => {
-  clearTimeout(entrarTimer); entrarTimer = setTimeout(entrarNaSessao, 600);
+  clearTimeout(entrarTimer);
+  entrarTimer = setTimeout(
+    () => entrarNaSessao($('codigo').value.trim().length === 6), 600);
 }));
 // ---------- conta: usuário único + senha, favoritas guardadas no host
 let contaToken = '';
@@ -589,12 +809,14 @@ function mostrarConta(){
   $('conta-deslogado').style.display = logado ? 'none' : '';
   $('conta-logado').style.display = logado ? '' : 'none';
   $('cartao-favoritas').style.display = logado ? '' : 'none';
+  $('cartao-setlists').style.display = logado ? '' : 'none';
   $('cartao-recordes').style.display = logado ? '' : 'none';
   if(logado){
     $('conta-nome').textContent = contaAtual.usuario;
     $('nome').value = contaAtual.usuario;
     localStorage.setItem('karaoke-nome', contaAtual.usuario);
     mostrarFavoritas();
+    mostrarSetlists();
     atualizarRecordes();
     entrarNaSessao();
   }
@@ -655,7 +877,7 @@ function mostrarFavoritas(){
     const bRem = document.createElement('button'); bRem.className = 'secundario';
     bRem.textContent = '☆'; bRem.title = 'Tirar das favoritas';
     bRem.onclick = () => alternarFavorita(f);
-    div.appendChild(bAdd); div.appendChild(bRem);
+    div.appendChild(bAdd); div.appendChild(botaoSetlist(f)); div.appendChild(bRem);
     caixa.appendChild(div);
   }
 }
@@ -679,20 +901,224 @@ function botaoFavorita(musica){
   b.onclick = () => alternarFavorita(musica);
   return b;
 }
-async function contaAcao(rota){
+// ---------- setlists: pastinhas nomeadas na conta (celular primeiro)
+// Guardam só a referência da música; baixar só ao importar pra uma sala
+// que o host liberou ("permitir importação de setlist").
+function importacaoLiberada(){
+  return !!(sessaoAtual && sessaoAtual.ativa &&
+            sessaoAtual.permitir_importacao_setlist);
+}
+function mostrarSetlists(){
+  const caixa = $('setlists');
+  const listas = (contaAtual && contaAtual.setlists) || [];
+  const estado = $('setlist-importacao-estado');
+  if(estado) estado.textContent = !sessaoAtual || !sessaoAtual.ativa
+    ? 'Nenhuma sala ativa agora: monte suas pastinhas, a importação aparece quando o host criar a sessão.'
+    : importacaoLiberada()
+      ? '✅ Esta sala permite importação de setlist: toque em “Importar pra sala” na pastinha que quiser subir.'
+      : '🔒 O host não permitiu importação de setlist nesta sala.';
+  if(!listas.length){
+    caixa.innerHTML = '<p class="fraco">Nenhuma setlist ainda. Crie uma pastinha aqui em cima 🎶</p>';
+    return;
+  }
+  caixa.innerHTML = '';
+  for(const sl of listas){
+    const div = document.createElement('div'); div.className = 'setlist';
+    const musicas = sl.musicas || [];
+    div.innerHTML = `<h3>📂 ${esc(sl.nome)}</h3>
+      <div class="fraco">${musicas.length} música(s) na pasta</div>`;
+    for(const m of musicas){
+      const linha = document.createElement('div'); linha.className = 'setlist-musica';
+      linha.innerHTML = `${m.thumb
+        ? `<img src="${esc(m.thumb)}" alt="" loading="lazy" onerror="this.outerHTML='<div class=&quot;capa-fila capa-placeholder&quot; aria-hidden=&quot;true&quot;>🎵</div>'">`
+        : '<div class="capa-fila capa-placeholder" aria-hidden="true">🎵</div>'}
+        <div class="info"><div class="titulo">${esc(m.titulo)}</div>
+        <div class="fraco">${esc(m.canal)}${m.duracao ? ' · ' + dur(m.duracao) : ''}</div></div>`;
+      const bTirar = document.createElement('button'); bTirar.className = 'secundario';
+      bTirar.textContent = 'Tirar'; bTirar.title = 'Tirar da setlist';
+      bTirar.onclick = async () => {
+        try{
+          const d = await post('/api/conta/setlists/musicas/remover',
+            {conta_token: contaToken, setlist_id: sl.id, video_id: m.video_id});
+          contaAtual = d.conta; mostrarSetlists();
+        }catch(err){ alert(err.message); }
+      };
+      linha.appendChild(bTirar); div.appendChild(linha);
+    }
+    if(!musicas.length)
+      div.insertAdjacentHTML('beforeend',
+        '<p class="fraco">Pasta vazia: use “＋ Setlist” numa música da busca, das favoritas ou da fila.</p>');
+    const acoes = document.createElement('div'); acoes.className = 'acoes';
+    const bImportar = document.createElement('button');
+    bImportar.textContent = '⬆️ Importar pra sala';
+    bImportar.disabled = !importacaoLiberada() || !musicas.length;
+    bImportar.title = importacaoLiberada()
+      ? 'Subir esta setlist inteira pra fila da sala'
+      : 'O host precisa permitir importação de setlist nesta sala';
+    bImportar.onclick = async () => {
+      const entrada = entradaObrigatoria(); if(!entrada) return;
+      bImportar.disabled = true; bImportar.textContent = 'Importando…';
+      try{
+        const d = await post('/api/conta/setlists/importar',
+          {conta_token: contaToken, setlist_id: sl.id,
+           codigo: entrada.codigo, token, dispositivo: dispositivoCache || ''});
+        bImportar.textContent = `Na fila ✓ (${d.quantidade})`;
+        atualizarFila(); atualizarHistorico();
+      }catch(err){
+        alert(err.message); bImportar.disabled = false;
+        bImportar.textContent = '⬆️ Importar pra sala';
+      }
+    };
+    const bRenomear = document.createElement('button'); bRenomear.className = 'secundario';
+    bRenomear.textContent = '✏️ Renomear';
+    bRenomear.onclick = async () => {
+      const nome = prompt('Novo nome da setlist:', sl.nome);
+      if(nome === null || !nome.trim()) return;
+      try{
+        const d = await post('/api/conta/setlists/renomear',
+          {conta_token: contaToken, setlist_id: sl.id, nome: nome.trim()});
+        contaAtual = d.conta; mostrarSetlists();
+      }catch(err){ alert(err.message); }
+    };
+    const bApagar = document.createElement('button'); bApagar.className = 'perigo';
+    bApagar.textContent = '🗑️ Apagar pasta';
+    bApagar.onclick = async () => {
+      if(!confirm(`Apagar a setlist “${sl.nome}”? As músicas da fila não são afetadas.`)) return;
+      try{
+        const d = await post('/api/conta/setlists/apagar',
+          {conta_token: contaToken, setlist_id: sl.id});
+        contaAtual = d.conta; mostrarSetlists();
+      }catch(err){ alert(err.message); }
+    };
+    acoes.append(bImportar, bRenomear, bApagar);
+    div.appendChild(acoes);
+    caixa.appendChild(div);
+  }
+}
+$('form-setlist').addEventListener('submit', async e => {
+  e.preventDefault();
+  const nome = $('nova-setlist-nome').value.trim();
+  if(!nome){ $('nova-setlist-nome').focus(); return; }
+  try{
+    const d = await post('/api/conta/setlists/criar',
+      {conta_token: contaToken, nome});
+    contaAtual = d.conta; $('nova-setlist-nome').value = '';
+    mostrarSetlists();
+  }catch(err){ alert(err.message); }
+});
+async function adicionarNaSetlist(setlist, musica){
+  const d = await post('/api/conta/setlists/musicas',
+    {conta_token: contaToken, setlist_id: setlist.id,
+     video_id: musica.video_id, titulo: musica.titulo,
+     canal: musica.canal, duracao: musica.duracao, thumb: musica.thumb});
+  contaAtual = d.conta; mostrarSetlists();
+  return d.ja_estava;
+}
+function botaoSetlist(musica){
+  const b = document.createElement('button'); b.className = 'secundario';
+  b.textContent = '＋ Setlist';
+  b.title = 'Guardar numa pastinha/setlist sua';
+  b.onclick = () => {
+    if(!contaAtual){
+      alert('Entre na sua conta (ou crie uma rapidinho) pra montar setlists 📂');
+      $('cartao-conta').scrollIntoView({behavior:'smooth', block:'center'});
+      return;
+    }
+    const listas = contaAtual.setlists || [];
+    let html = `<h3>📂 Guardar em qual setlist?</h3>
+      <p class="fraco">${esc(musica.titulo)}</p><div id="d-setlists"></div>
+      <form class="linha" id="d-form-setlist" style="margin-top:12px">
+        <input id="d-nova-setlist" placeholder="Nova pasta, ex.: rolê de Natal" maxlength="80">
+        <button type="submit">Criar e guardar</button></form>
+      <p style="margin-top:12px"><button class="secundario" onclick="document.getElementById('dialogo').close()">Fechar</button></p>`;
+    abrirDialogo(html);
+    const caixa = $('d-setlists');
+    if(!listas.length)
+      caixa.innerHTML = '<p class="fraco">Você ainda não tem pastinhas. Crie a primeira aqui embaixo 👇</p>';
+    for(const sl of listas){
+      const btn = document.createElement('button');
+      btn.className = 'secundario'; btn.style.cssText = 'width:100%;min-height:48px;margin-bottom:8px;text-align:left';
+      btn.textContent = `📂 ${sl.nome} (${(sl.musicas || []).length})`;
+      btn.onclick = async () => {
+        btn.disabled = true;
+        try{
+          const ja = await adicionarNaSetlist(sl, musica);
+          btn.textContent = ja ? 'Já estava nessa pasta ✓' : 'Guardada ✓';
+          setTimeout(() => $('dialogo').close(), 600);
+        }catch(err){ alert(err.message); btn.disabled = false; }
+      };
+      caixa.appendChild(btn);
+    }
+    $('d-form-setlist').addEventListener('submit', async e => {
+      e.preventDefault();
+      const nome = $('d-nova-setlist').value.trim(); if(!nome) return;
+      try{
+        const d = await post('/api/conta/setlists/criar',
+          {conta_token: contaToken, nome});
+        contaAtual = d.conta;
+        await adicionarNaSetlist(d.setlist, musica);
+        $('dialogo').close();
+        $('cartao-setlists').scrollIntoView({behavior:'smooth', block:'center'});
+      }catch(err){ alert(err.message); }
+    });
+  };
+  return b;
+}
+// registro/login com abas claras (pensado pro celular: campos grandes,
+// botão de tocar fácil, erro amigável na própria tela, sem alert)
+let contaModo = 'entrar';
+function erroConta(texto){
+  const caixa = $('conta-erro');
+  caixa.textContent = texto || '';
+  caixa.style.display = texto ? 'block' : 'none';
+}
+function modoConta(modo){
+  contaModo = modo;
+  $('aba-conta-entrar').classList.toggle('ativa', modo === 'entrar');
+  $('aba-conta-criar').classList.toggle('ativa', modo === 'criar');
+  $('btn-conta-principal').textContent = modo === 'criar' ? 'Criar minha conta' : 'Entrar';
+  $('conta-senha').autocomplete = modo === 'criar' ? 'new-password' : 'current-password';
+  $('conta-dica').textContent = modo === 'criar'
+    ? 'Escolha um usuário (qualquer caractere, mas não pode repetir o de outra pessoa) e uma senha de pelo menos 4 caracteres. Pronto: conta criada e você já entra.'
+    : 'Já tem conta neste PC? Entre com seu usuário e senha. Primeira vez? Toque em “Criar conta” aqui em cima — é rapidinho.';
+  erroConta('');
+}
+$('aba-conta-entrar').onclick = () => modoConta('entrar');
+$('aba-conta-criar').onclick = () => modoConta('criar');
+async function contaAcao(){
   const usuario = $('conta-usuario').value.trim();
   const senha = $('conta-senha').value;
-  if(!usuario || !senha){ alert('Preencha usuário e senha 🙂'); return; }
+  if(!usuario){ erroConta('Falta o usuário 🙂 Escolha um nome de usuário pra sua conta.'); $('conta-usuario').focus(); return; }
+  if(!senha){ erroConta('Falta a senha 🙂'); $('conta-senha').focus(); return; }
+  if(contaModo === 'criar' && senha.length < 4){
+    erroConta('A senha precisa ter pelo menos 4 caracteres.'); $('conta-senha').focus(); return;
+  }
+  const btn = $('btn-conta-principal');
+  btn.disabled = true;
+  btn.textContent = contaModo === 'criar' ? 'Criando conta…' : 'Entrando…';
+  erroConta('');
   try{
-    const d = await post(rota, {usuario, senha});
+    const d = await post(contaModo === 'criar' ? '/api/conta/criar' : '/api/conta/entrar',
+                         {usuario, senha});
     contaToken = d.conta_token; contaAtual = d.conta;
     try{ localStorage.setItem('karaoke-conta-token', contaToken); }catch(e){}
     $('conta-senha').value = '';
     mostrarConta(); atualizarFila();
-  }catch(err){ alert(err.message); }
+  }catch(err){
+    erroConta(/já existe/.test(err.message)
+      ? 'Esse usuário já existe neste PC. Se é você, toque em “Entrar” e use sua senha; senão, escolha outro usuário.'
+      : /não conferem/.test(err.message)
+        ? 'Usuário ou senha não conferem. Confira a senha e tente de novo — se ainda não tem conta, toque em “Criar conta”.'
+        : err.message);
+  }finally{
+    btn.disabled = false;
+    btn.textContent = contaModo === 'criar' ? 'Criar minha conta' : 'Entrar';
+  }
 }
-$('btn-conta-entrar').onclick = () => contaAcao('/api/conta/entrar');
-$('btn-conta-criar').onclick = () => contaAcao('/api/conta/criar');
+$('btn-conta-principal').onclick = contaAcao;
+['conta-usuario','conta-senha'].forEach(id =>
+  $(id).addEventListener('keydown', e => { if(e.key === 'Enter') contaAcao(); }));
+modoConta('entrar');
 $('btn-conta-sair').onclick = async () => {
   try{ await post('/api/conta/sair', {conta_token: contaToken}); }catch(e){}
   contaToken = ''; contaAtual = null;
@@ -711,7 +1137,10 @@ let fecharEstado = null;
 async function atualizarSessao(){
   try{
     const d = await api('/api/sessao');
+    sessaoAtual = d;
     ehHost = !!d.eh_host;
+    if(contaAtual) mostrarSetlists();
+    carregarMusicasMenu(); // fundo do menu: só host, sem biblioteca = silêncio
     $('painel-usuarios').style.display = d.eh_host ? '' : 'none';
     $('form-sessao').style.display = d.eh_host ? '' : 'none';
     for(const id of ['btn-pasta-menu','btn-pasta-lobby','btn-encerrar-menu','btn-encerrar-lobby'])
@@ -721,7 +1150,8 @@ async function atualizarSessao(){
       $('sessao-nome').textContent = d.nome || 'Sessão da noite';
       $('sessao-nome').style.display = 'block';
       const lotacao = d.limite_pessoas ? ` · 👥 ${d.ocupacao}/${d.limite_pessoas}` : '';
-      const modo = d.modo_arquivos === 'temporario' ? ' · ⏳ arquivos temporários' : ' · 💾 arquivos fixos';
+      const modo = (d.modo_arquivos === 'temporario' ? ' · ⏳ arquivos temporários' : ' · 💾 arquivos fixos') +
+        (d.permitir_importacao_setlist ? ' · 📂 importação de setlist liberada' : '');
       const dono = d.dono ? ` · host: ${d.dono}` : '';
       if(d.eh_host){
         $('sessao-estado').textContent = 'Sessão ativa' + dono + lotacao + modo +
@@ -744,7 +1174,7 @@ async function atualizarSessao(){
       $('sessao-estado').textContent = 'Nenhuma sessão ainda. O host loga com a conta dele e clica em "Criar nova sessão" aqui no PC.';
       $('sessao-codigo').style.display = 'none'; $('sessao-qr').style.display = 'none';
     }
-  }catch{}
+  }catch{}finally{ aberturaPronta('sessao'); }
 }
 $('btn-criar-sessao').onclick = async () => {
   if(!contaAtual){
@@ -762,6 +1192,7 @@ $('btn-criar-sessao').onclick = async () => {
       entrada, modo_arquivos: modo,
       limite_pessoas: $('nova-sessao-limite').value,
       limite_gb: gb === '' ? null : Number(gb),
+      permitir_importacao_setlist: $('nova-sessao-importacao').checked,
     });
     $('codigo').value = d.codigo;
     localStorage.setItem('karaoke-codigo', d.codigo);
@@ -815,7 +1246,7 @@ setInterval(atualizarSessao, 5000); atualizarSessao();
 $('form-busca').addEventListener('submit', async e => {
   e.preventDefault();
   const termo = $('busca').value.trim(); if(!termo) return;
-  $('btn-buscar').disabled = true; $('resultados').innerHTML = '<p class="fraco">Buscando…</p>';
+  $('btn-buscar').disabled = true; $('resultados').innerHTML = '<p class="fraco"><span class="spinner" aria-hidden="true"></span>Buscando música…</p>';
   try{
     const {resultados} = await api('/api/buscar?q=' + encodeURIComponent(termo));
     $('resultados').innerHTML = resultados.length ? '' : '<p class="fraco">Nada encontrado.</p>';
@@ -825,8 +1256,15 @@ $('form-busca').addEventListener('submit', async e => {
           <div class="titulo">${esc(r.titulo)}</div>
           <div class="fraco">${esc(r.canal)} ${r.duracao ? '· ' + dur(r.duracao) : ''}</div></div>
         <button class="secundario">▶ Prévia</button><button>Adicionar</button>`;
+      if(/ao vivo|\blive\b/i.test(r.titulo)){
+        const nota = document.createElement('div'); nota.className = 'fraco';
+        nota.style.cssText = 'flex-basis:100%;font-size:12px';
+        nota.textContent = '🎤 Versão ao vivo: a letra pode não sincronizar direitinho (no show cantam diferente toda hora) e tirar a voz nem sempre sai perfeito — pode sobrar backing ou vazar um pouco da voz.';
+        div.appendChild(nota);
+      }
       const [btnPrevia, btnAdd] = div.querySelectorAll('button');
       div.appendChild(botaoFavorita(r));
+      div.appendChild(botaoSetlist(r));
       btnPrevia.onclick = () => previa(r);
       btnAdd.onclick = async () => {
         const entrada = entradaObrigatoria(); if(!entrada) return;
@@ -844,36 +1282,52 @@ $('form-busca').addEventListener('submit', async e => {
 
 let previaTimer;
 function previa(r){
+  pausarMenu(); // prévia tocando: fundo do menu espera
   const inicio = r.duracao ? Math.max(0, Math.floor(r.duracao/2)) : 30;
   const f = $('previa');
   f.style.display = 'block';
   f.src = `https://www.youtube.com/embed/${r.video_id}?autoplay=1&start=${inicio}`;
   clearTimeout(previaTimer);
-  previaTimer = setTimeout(()=>{ f.src=''; f.style.display='none'; }, 8000);
+  previaTimer = setTimeout(()=>{ f.src=''; f.style.display='none'; tentarTocarMenu(); }, 8000);
 }
 
 // ---------- fila
 async function atualizarFila(){
-  try{ fila = (await api('/api/fila?token=' + encodeURIComponent(token))).fila; }catch{ return; }
+  try{
+    const d = await api('/api/fila?token=' + encodeURIComponent(token));
+    fila = d.fila;
+    podeEmbaralhar = !!d.pode_embaralhar;
+    $('btn-embaralhar').style.display = podeEmbaralhar ? '' : 'none';
+  }
+  catch{ aberturaPronta('fila'); return; }
+  aberturaPronta('fila');
   const caixa = $('fila');
-  if(!fila.length){ caixa.innerHTML = '<p class="fraco">Ninguém pediu nada ainda. Seja o primeiro!</p>'; return; }
+  if(!fila.length){ caixa.innerHTML = '<p class="fraco">Ninguém pediu nada ainda. Seja o primeiro!</p>'; motorPalco(); return; }
   caixa.innerHTML = '';
   fila.forEach((m, i) => {
     const div = document.createElement('div'); div.className = 'item' + (m.a_seguir ? ' a-seguir' : '');
-    div.innerHTML = `<img src="${esc(m.thumb)}" alt=""><div class="info">
-        <div><span class="posicao">#${m.posicao || i+1}</span> ${m.tocando ? '<span class="selo">🎤 Tocando agora</span>' : ''} ${m.a_seguir ? '<span class="selo">▶ A seguir</span>' : ''}${m.minha ? ' <span class="fraco">(sua)</span>' : ''}</div>
+    const processando = ['aguardando','baixando','separando','detectando'].includes(m.estado);
+    // miniatura = capa da música de verdade (capa baixada/arte do
+    // iTunes); sem capa, thumbnail do vídeo; sem nada, placeholder 🎵
+    const capa = m.capa || m.fundo || m.thumb || '';
+    div.innerHTML = `${capa
+        ? `<img class="capa-fila" src="${esc(capa)}" alt="Capa de ${esc(m.titulo)}" loading="lazy" data-reserva="${esc(m.thumb || '')}" onerror="if(this.dataset.reserva&&this.src!==this.dataset.reserva){this.src=this.dataset.reserva}else{this.outerHTML='<div class=&quot;capa-fila capa-placeholder&quot; aria-hidden=&quot;true&quot;>🎵</div>'}">`
+        : '<div class="capa-fila capa-placeholder" aria-hidden="true">🎵</div>'}<div class="info">
+        <div class="selos"><span class="posicao">#${m.posicao || i+1}</span>${m.tocando ? '<span class="selo">🎤 Tocando agora</span>' : ''}${m.a_seguir ? '<span class="selo">▶ A seguir</span>' : ''}${m.engatilhada && !m.tocando && m.estado !== 'pronto' ? '<span class="selo">⬇️ engatilhando</span>' : ''}${m.minha ? '<span class="fraco">(sua)</span>' : ''}${m.origem && m.origem.tipo === 'setlist' ? `<span class="fraco">📂 ${esc(m.origem.nome)}</span>` : ''}</div>
         <div class="titulo">${esc(m.titulo)}</div>
-        <div class="fraco">pedido por ${esc(m.quem)}${m.escala ? ' · escala: ' + esc(m.escala) : ''}${m.modo_separacao ? ' · ' + esc(m.modo_separacao) : ''}</div>
-        <div class="estado ${m.estado}">${ESTADOS[m.estado] || m.estado}${m.estado==='erro' && m.erro ? ' — ' + esc(m.erro) : ''}${m.arquivo_excluido ? ' · ⏳ arquivos temporários excluídos (baixa de novo ao cantar)' : m.arquivo_estado === 'temporario' ? ' · ⏳ temporária' : m.arquivo_estado === 'salvo' ? ' · 💾 salva' : m.arquivo_estado === 'fixo_pendente' ? ' · 💾 fixa (decide ao fechar)' : ''}</div></div>`;
-    div.appendChild(botaoFavorita(m));
-    if(m.estado === 'pronto' || (m.pode_preparar && m.estado === 'aguardando')){
-      const b = document.createElement('button'); b.textContent = '🎤 Cantar';
-      b.onclick = () => cantar(m, b); div.appendChild(b);
-    }
+        <div class="fraco meta">pedido por ${esc(m.quem)}${m.escala ? ' · escala: ' + esc(m.escala) : ''}${m.modo_separacao ? ' · ' + esc(m.modo_separacao) : ''}</div>
+        <div class="estado meta ${m.estado}">${processando ? '<span class="spinner" aria-hidden="true"></span>' : ''}${ESTADOS[m.estado] || m.estado}${m.estado==='erro' && m.erro ? ' — ' + esc(m.erro) : ''}${m.arquivo_excluido ? ' · ⏳ arquivos temporários excluídos (rebaixa sozinha ao engatilhar)' : m.arquivo_estado === 'temporario' ? ' · ⏳ temporária' : m.arquivo_estado === 'salvo' ? ' · 💾 salva' : m.arquivo_estado === 'fixo_pendente' ? ' · 💾 fixa (decide ao fechar)' : ''}</div>
+        ${processando ? '<div class="barra-progresso" aria-hidden="true"><i></i></div>' : ''}</div>`;
+    // botões em linha própria abaixo do texto — o título nunca é espremido
+    const acoes = document.createElement('div'); acoes.className = 'acoes';
+    const bf = botaoFavorita(m); bf.classList.add('btn-favorita'); acoes.appendChild(bf);
+    acoes.appendChild(botaoSetlist(m));
+    // sem botão Cantar: o fluxo é automático — acabou uma, contagem
+    // de 10s com capa/nome da próxima e play sozinho no palco do host
     if(m.estado === 'erro'){
       const b = document.createElement('button'); b.className='secundario'; b.textContent = 'Tentar de novo';
       b.onclick = async () => { await post('/api/fila/tentar-de-novo', {id:m.id}); atualizarFila(); };
-      div.appendChild(b);
+      acoes.appendChild(b);
     }
     if(m.pode_apagar){
       const b = document.createElement('button'); b.className='perigo';
@@ -882,17 +1336,28 @@ async function atualizarFila(){
         try{ await post('/api/fila/apagar', {id:m.id, token}); atualizarFila(); }
         catch(err){ alert(err.message); }
       };
-      div.appendChild(b);
+      acoes.appendChild(b);
     }
+    div.appendChild(acoes);
     caixa.appendChild(div);
   });
   // mantém o palco em dia se a música atual ganhou letra/arte
   if(atual){
     const nova = fila.find(m => m.id === atual.id);
-    if(nova && (nova.letra !== atual.letra || nova.arte !== atual.arte)){ atual = nova; montarLetra(); montarArte(); }
+    if(nova && (nova.letra !== atual.letra || nova.arte !== atual.arte || nova.fundo !== atual.fundo)){ atual = nova; montarLetra(); montarArte(); }
   }
+  motorPalco();
 }
 setInterval(atualizarFila, 2500); atualizarFila();
+$('btn-embaralhar').onclick = async () => {
+  const btn = $('btn-embaralhar');
+  btn.disabled = true; btn.textContent = '🔀 Embaralhando…';
+  try{
+    await post('/api/fila/embaralhar', {token});
+    await atualizarFila();
+  }catch(err){ alert(err.message); }
+  btn.disabled = false; btn.textContent = '🔀 Embaralhar a fila (shuffle)';
+};
 
 // ---------- histórico
 const ESTADOS_HIST = {processando:'⏳ processando', pronta:'✅ ficou pronta', cantada:'🎤 cantada até o final', pulada:'⏭️ pulada', apagada:'🗑️ apagada', erro:'❌ deu erro'};
@@ -969,37 +1434,344 @@ setInterval(atualizarUsuarios, 4000); atualizarUsuarios();
 
 // ---------- palco
 const audios = {inst: $('audio-inst'), vocal: $('audio-vocal'), backing: $('audio-backing')};
-async function cantar(m, botao){
-  if(m.estado === 'pronto'){ carregar(m); return; }
-  botao.disabled = true; botao.textContent = '⏳ Baixando…';
-  try{
-    await post('/api/fila/preparar', {id: m.id, token});
-    for(let i = 0; i < 240; i++){
-      await new Promise(r => setTimeout(r, 2500));
-      await atualizarFila();
-      const nova = fila.find(x => x.id === m.id);
-      if(!nova) break;
-      if(nova.estado === 'pronto'){ carregar(nova, true); return; }
-      if(nova.estado === 'erro'){ alert('Deu erro ao baixar: ' + (nova.erro || '')); break; }
-      botao.textContent = '⏳ ' + (ESTADOS[nova.estado] || nova.estado);
-    }
-  }catch(err){ alert(err.message); }
-  botao.disabled = false; botao.textContent = '🎤 Cantar';
+
+// ---------- música de fundo do menu (estilo Clone Hero)
+// Ao entrar, a tela do host olha as músicas já baixadas na biblioteca e
+// deixa uma tocando baixinho, embaralhada, enquanto a galera está no
+// menu/lobby. Sem nenhuma música baixada: silêncio total, sem erro.
+// Só na tela do host (senão cada celular viraria uma caixa de som).
+// Pausa ao entrar no palco e volta ao sair dele. O navegador só deixa
+// tocar depois da primeira interação na página — antes disso, silêncio,
+// sem travar nada; se ele bloquear, a próxima interação tenta de novo.
+const audioMenu = $('audio-menu');
+audioMenu.volume = 0.25;
+function embaralhar(lista){
+  for(let i = lista.length - 1; i > 0; i--){
+    const j = Math.floor(Math.random() * (i + 1));
+    [lista[i], lista[j]] = [lista[j], lista[i]];
+  }
+  return lista;
 }
-function carregar(m, tocarAgora){
+function atualizarBotaoMenu(){
+  const b = $('btn-menu-musica');
+  b.textContent = menuMudo ? '🔇 Música do menu' : '🔊 Música do menu';
+  b.title = menuMudo ? 'Desmutar a música de fundo do menu'
+                     : 'Mutar a música de fundo do menu';
+}
+async function carregarMusicasMenu(){
+  if(!ehHost) return;
+  const agoraMs = Date.now();
+  if(menuCarregado && agoraMs - menuUltimaBusca < 30000) return;
+  menuCarregado = true; menuUltimaBusca = agoraMs;
+  let novas;
+  try{ novas = (await api('/api/menu-musica')).musicas || []; }
+  catch{ return; } // sem biblioteca/sem resposta: silêncio, sem erro na tela
+  const chave = m => m.pasta + '|' + m.arquivo;
+  const conhecidas = new Set(menuMusicas.map(chave));
+  for(const m of novas)
+    if(!conhecidas.has(chave(m))){ menuMusicas.push(m); menuFila.push(m); }
+  const presentes = new Set(novas.map(chave));
+  menuMusicas = menuMusicas.filter(m => presentes.has(chave(m)) || m === menuAtual);
+  menuFila = menuFila.filter(m => presentes.has(chave(m)));
+  if(menuMusicas.length){
+    $('btn-menu-musica').style.display = '';
+    atualizarBotaoMenu();
+    tentarTocarMenu();
+  }
+}
+function proximaMusicaMenu(tocar = true){
+  if(!menuMusicas.length) return;
+  if(!menuFila.length) menuFila = embaralhar(menuMusicas.slice());
+  let proxima = menuFila.pop();
+  if(menuMusicas.length > 1 && proxima === menuAtual && menuFila.length){
+    menuFila.unshift(proxima); proxima = menuFila.pop(); // não repete a mesma
+  }
+  menuAtual = proxima;
+  audioMenu.src = proxima.url;
+  audioMenu.title = proxima.titulo || '';
+  if(tocar) audioMenu.play().catch(()=>{});
+}
+function tentarTocarMenu(){
+  if(!ehHost || menuMudo || !menuInteragiu || !menuMusicas.length) return;
+  if(palcoAtivo) return; // palco mandando: fundo espera
+  if(audioMenu.src && !audioMenu.paused) return;
+  if(!audioMenu.src) proximaMusicaMenu(false);
+  if(audioMenu.src) audioMenu.play().catch(()=>{}); // autoplay bloqueado: tenta na próxima interação
+}
+function pausarMenu(){ if(!audioMenu.paused) audioMenu.pause(); }
+audioMenu.addEventListener('ended', () => {
+  if(!menuMudo && !palcoAtivo) proximaMusicaMenu();
+});
+audioMenu.addEventListener('error', () => {
+  if(!menuAtual) return;
+  // arquivo sumiu/corrompeu: tira da lista e segue, sem erro na tela
+  menuMusicas = menuMusicas.filter(m => m !== menuAtual);
+  menuFila = menuFila.filter(m => m !== menuAtual);
+  menuAtual = null;
+  audioMenu.removeAttribute('src');
+  if(menuMusicas.length && !menuMudo && !palcoAtivo && menuInteragiu)
+    proximaMusicaMenu();
+});
+$('btn-menu-musica').onclick = () => {
+  menuMudo = !menuMudo;
+  try{ localStorage.setItem('karaoke-menu-musica-mudo', menuMudo ? '1' : '0'); }catch(e){}
+  atualizarBotaoMenu();
+  if(menuMudo) pausarMenu();
+  else { menuInteragiu = true; tentarTocarMenu(); }
+};
+atualizarBotaoMenu();
+// primeira interação libera o autoplay; as seguintes só tentam de novo
+// se o navegador tiver bloqueado (tocando/mudo/palco: não faz nada)
+for(const ev of ['pointerdown', 'keydown', 'touchstart'])
+  document.addEventListener(ev, () => { menuInteragiu = true; tentarTocarMenu(); },
+                            {passive: true});
+// ---------- palco automático (decisão do Igor, 2026-12-24)
+// Sem botão Cantar: enquanto houver música na fila, acabou uma começa
+// a contagem de 10s mostrando capa e nome da próxima ("a seguir") e,
+// zerando, play sozinho. Primeira da noite idem, quando ficar pronta.
+// Próxima ainda baixando/separando: a tela espera mostrando o estado
+// e a contagem só começa quando ela estiver pronta. Host e moderador
+// pausam/retomam (a pausa congela também a contagem); vote skip e
+// skip forçado entram na contagem da próxima do mesmo jeito.
+// Quem toca o áudio é só a tela do host; celular de moderador comanda
+// pausa/skip/shuffle/remover pelo servidor, sem virar caixa de som.
+const CONTAGEM_SEGUNDOS = 10;
+let palcoFase = 'livre'; // livre | esperando | contagem | tocando
+let designadoId = null, contagemRestante = 0, contagemUltimoTick = 0;
+let palcoPausado = false, palcoPodePausar = false, tocandoServidorId = undefined;
+let somLiberado = false, avancando = false;
+let desprendidoAtivo = false, driverServidor = null, volumesServidor = null;
+let retomadaPosicao = 0;
+function mostrarASeguir(m, estadoTexto){
+  const capa = m.capa || m.fundo || m.thumb || '';
+  const img = $('a-seguir-capa');
+  img.style.display = capa ? '' : 'none';
+  if(capa && img.getAttribute('src') !== capa) img.src = capa;
+  img.onerror = () => { img.style.display = 'none'; };
+  $('a-seguir-nome').textContent = m.titulo;
+  $('a-seguir-quem').textContent = 'pedido por ' + (m.quem || '') +
+    (m.origem && m.origem.tipo === 'setlist' ? ' · 📂 ' + m.origem.nome : '');
+  $('a-seguir-estado').textContent = estadoTexto || '';
+  $('a-seguir').classList.add('visivel');
+}
+function esconderASeguir(){ $('a-seguir').classList.remove('visivel'); }
+function desenharContagem(){
+  const seg = Math.max(0, Math.ceil(contagemRestante));
+  $('a-seguir-contagem').textContent = palcoPausado ? '⏸' : seg;
+  $('a-seguir-contagem').style.display = palcoFase === 'contagem' ? '' : 'none';
+  $('a-seguir-barra').style.width =
+    (palcoFase === 'contagem' ? (contagemRestante / CONTAGEM_SEGUNDOS) * 100 : 100) + '%';
+}
+function prepararPalco(m){
+  // carrega capa/letra/áudios sem tocar e sem contar como tocada
   atual = m; ajuste = 0; $('sync-valor').textContent = '0,0s'; linhaAtual = -1;
   audios.inst.src = `/media/${m.id}/instrumental.wav`;
   audios.vocal.src = `/media/${m.id}/vocal.wav`;
   audios.backing.src = `/media/${m.id}/backing.wav`;
   audios.backing.onerror = () => { audios.backing.removeAttribute('src'); };
+  // regra do Igor: voz principal SEMPRE mutada ao carregar qualquer
+  // música (host pode subir naquela música; a próxima volta mutada).
+  // Backing vocal mantém o comportamento atual (começa em 100).
+  $('vol-vocal').value = 0;
   aplicarVolumes(); montarLetra(); montarArte();
+  post('/api/palco/volumes', {token, vocal: 0}).catch(()=>{});
   $('agora').textContent = m.titulo + (m.escala ? ' · ' + m.escala : '');
-  $('btn-tocar').textContent = '▶ Cantar';
-  post('/api/historico/tocada', {id: m.id}).then(() => { atualizarHistorico(); atualizarRecordes(); }).catch(()=>{});
-  post('/api/palco/tocando', {id: m.id, token}).then(atualizarPalco).catch(()=>{});
-  if(tocarAgora) setTimeout(() => { if(audios.inst.paused) $('btn-tocar').click(); }, 300);
 }
-function montarArte(){ $('arte').style.backgroundImage = atual && atual.arte ? `url("${atual.arte}")` : ''; }
+async function tocarAgora(){
+  if(!atual) return;
+  palcoFase = 'tocando'; palcoAtivo = true; pausarMenu();
+  esconderASeguir();
+  post('/api/historico/tocada', {id: atual.id})
+    .then(() => { atualizarHistorico(); atualizarRecordes(); }).catch(()=>{});
+  if(retomadaPosicao > 1){
+    audios.inst.currentTime = retomadaPosicao;
+    retomadaPosicao = 0;
+  }
+  sincronizarAudios();
+  try{
+    await audios.inst.play(); somLiberado = true;
+    if(audios.vocal.src) audios.vocal.play().catch(()=>{});
+    if(audios.backing.src) audios.backing.play().catch(()=>{});
+  }catch(e){
+    // navegador bloqueou o som automático: pede um toque, sem travar
+    palcoFase = 'contagem'; contagemRestante = 0;
+    mostrarASeguir(atual, '🔊 Toque em qualquer lugar da tela do host para liberar o som');
+    desenharContagem();
+  }
+}
+async function avancarPalco(){
+  if(avancando) return;
+  avancando = true;
+  try{
+    const d = await post('/api/palco/avancar', {token});
+    tocandoServidorId = d.tocando_id;
+  }catch(e){}
+  avancando = false;
+  designadoId = null; palcoFase = 'livre'; atual = null;
+  atualizarFila(); atualizarPalco();
+}
+function motorPalco(){
+  // botão de pausa: host e moderador, em qualquer aparelho
+  const btn = $('btn-pausar');
+  btn.style.display = palcoPodePausar && tocandoServidorId ? '' : 'none';
+  btn.textContent = palcoPausado ? '▶ Retomar' : '⏸ Pausar';
+  if(ehHost && !PALCO_DESPRENDIDO && desprendidoAtivo){
+    // palco desprendido na TV tocando: aqui é só setup/comando,
+    // sem duplicar o som nesta janela
+    Object.values(audios).forEach(a => { if(!a.paused) a.pause(); });
+    esconderASeguir();
+    const m = fila.find(x => x.id === tocandoServidorId);
+    $('letra').innerHTML = '<p class="atual">🪟 Palco desprendido na TV</p>' +
+      '<p>' + (m ? esc(m.titulo) : 'Aguardando a próxima música') +
+      '<br><span style="font-size:18px">Setup aqui: fila, QR, volumes, pausa e skip comandam a janela da TV.</span></p>';
+    if(m){ atual = m; montarArte(); $('agora').textContent = m.titulo; }
+    return;
+  }
+  if(!ehHost){
+    // celular (moderador/convidado): mostra o que está no palco do
+    // host e comanda pausa/skip pelo servidor, sem tocar áudio aqui
+    const m = fila.find(x => x.id === tocandoServidorId);
+    if(m){
+      $('agora').textContent = m.titulo + (m.escala ? ' · ' + m.escala : '');
+      $('letra').innerHTML = '<p class="atual">🎤 No palco do host:<br>' +
+        esc(m.titulo) + '</p><p>pedido por ' + esc(m.quem || '') +
+        (palcoPausado ? '<br>⏸ Pausado' : '') + '</p>';
+      atual = m; montarArte();
+    }
+    return;
+  }
+  if(palcoPausado){
+    Object.values(audios).forEach(a => { if(!a.paused) a.pause(); });
+    if(palcoFase === 'contagem' && atual){
+      mostrarASeguir(atual, '⏸ Pausado — host ou moderador retoma quando quiser');
+      desenharContagem();
+    }
+    return;
+  }
+  if(palcoFase === 'tocando'){
+    if(audios.inst.paused && atual && tocandoServidorId === atual.id && somLiberado){
+      // retomada depois da pausa
+      sincronizarAudios();
+      audios.inst.play().catch(()=>{});
+      if(audios.vocal.src) audios.vocal.play().catch(()=>{});
+      if(audios.backing.src) audios.backing.play().catch(()=>{});
+    }
+    if(tocandoServidorId && atual && tocandoServidorId !== atual.id){
+      // pulou (voto/forçado): para e entra a contagem da próxima
+      Object.values(audios).forEach(a => a.pause());
+      palcoFase = 'livre'; designadoId = null; atual = null;
+    }else return;
+  }
+  if(!tocandoServidorId){
+    if(fila.length && !avancando){
+      // primeira da noite (ou fila que voltou a ter música): designa
+      // a primeira; a contagem começa quando ela ficar pronta
+      post('/api/palco/tocando', {id: fila[0].id, token})
+        .then(d => { tocandoServidorId = d.tocando_id; motorPalco(); })
+        .catch(()=>{});
+    }else{
+      palcoFase = 'livre'; designadoId = null; atual = null;
+      esconderASeguir(); palcoAtivo = false; tentarTocarMenu();
+    }
+    return;
+  }
+  const m = fila.find(x => x.id === tocandoServidorId);
+  if(!m) return; // fila ainda atualizando
+  if(designadoId !== m.id){
+    designadoId = m.id; palcoFase = 'esperando'; contagemRestante = 0;
+    Object.values(audios).forEach(a => a.pause());
+    prepararPalco(m);
+    // adotando o palco de outra janela (desprendeu no meio / fechou a
+    // desprendida): continua de onde estava, sem recomeçar a noite
+    const drv = driverServidor;
+    if(drv && drv.musica_id === m.id && m.estado === 'pronto'){
+      if(drv.fase === 'tocando' && drv.posicao > 1){
+        retomadaPosicao = drv.posicao;
+        palcoFase = 'contagem'; contagemRestante = 0;
+      }else if(drv.fase === 'contagem' && drv.contagem_restante > 0){
+        palcoFase = 'contagem';
+        contagemRestante = Math.min(CONTAGEM_SEGUNDOS, drv.contagem_restante);
+        contagemUltimoTick = Date.now();
+      }
+    }
+  }else if(atual && (m.estado !== atual.estado || m.fundo !== atual.fundo)){
+    atual = m; montarArte();
+  }
+  palcoAtivo = true; pausarMenu();
+  if(m.estado === 'erro'){
+    mostrarASeguir(m, '❌ Deu erro nesta música — indo para a próxima…');
+    desenharContagem();
+    avancarPalco();
+    return;
+  }
+  if(m.estado !== 'pronto'){
+    palcoFase = 'esperando';
+    mostrarASeguir(m, (ESTADOS[m.estado] || m.estado) +
+      ' — a contagem começa quando ficar pronta');
+    desenharContagem();
+    return;
+  }
+  if(palcoFase === 'esperando'){
+    palcoFase = 'contagem'; contagemRestante = CONTAGEM_SEGUNDOS;
+    contagemUltimoTick = Date.now();
+    prepararPalco(m);
+  }
+  if(palcoFase === 'contagem'){
+    mostrarASeguir(m, contagemRestante > 0
+      ? 'Prepare-se… 🎤' : '🔊 Toque em qualquer lugar da tela do host para liberar o som');
+    desenharContagem();
+    if(contagemRestante <= 0 && somLiberado) tocarAgora();
+  }
+}
+setInterval(() => {
+  if(!ehHost || palcoFase !== 'contagem' || palcoPausado) return;
+  const agoraMs = Date.now();
+  contagemRestante -= (agoraMs - contagemUltimoTick) / 1000;
+  contagemUltimoTick = agoraMs;
+  if(contagemRestante <= 0){
+    contagemRestante = 0; desenharContagem();
+    if(somLiberado) tocarAgora();
+    else motorPalco(); // mostra o pedido de toque p/ liberar o som
+  }else desenharContagem();
+}, 200);
+for(const ev of ['pointerdown', 'keydown', 'touchstart'])
+  document.addEventListener(ev, () => {
+    somLiberado = true;
+    if(ehHost && palcoFase === 'contagem' && contagemRestante <= 0 && !palcoPausado)
+      tocarAgora();
+  }, {passive: true});
+$('btn-pausar').onclick = async () => {
+  try{
+    const d = await post('/api/palco/pausar', {token, pausado: !palcoPausado});
+    palcoPausado = !!d.pausado; motorPalco();
+  }catch(err){ alert(err.message); }
+};
+let carregandoPalco = false;
+audios.inst.addEventListener('canplay', () => {
+  if(carregandoPalco){ carregandoPalco = false; esconderLoading(); }
+});
+// fundo do palco: capa do álbum da biblioteca (capa.jpg) primeiro; sem capa,
+// a arte buscada; sem arte, a thumbnail do vídeo. Nada disso: fundo escuro.
+let artePedido = 0;
+function montarArte(){
+  const pedido = ++artePedido;
+  const candidatas = atual
+    ? [...new Set([atual.fundo, atual.arte, atual.thumb].filter(Boolean))]
+    : [];
+  if(!candidatas.length){ $('arte').style.backgroundImage = ''; return; }
+  const tentar = i => {
+    if(pedido !== artePedido) return; // outra música já entrou no palco
+    if(i >= candidatas.length){ $('arte').style.backgroundImage = ''; return; }
+    const img = new Image();
+    img.onload = () => {
+      if(pedido === artePedido)
+        $('arte').style.backgroundImage = `url("${candidatas[i].replace(/"/g, '%22')}")`;
+    };
+    img.onerror = () => tentar(i + 1); // imagem quebrada: próxima reserva
+    img.src = candidatas[i];
+  };
+  tentar(0);
+}
 function montarLetra(){
   linhas = [];
   if(atual && atual.letra){
@@ -1011,7 +1783,7 @@ function montarLetra(){
   }
   const caixa = $('letra'); caixa.innerHTML = '';
   if(!linhas.length){
-    caixa.innerHTML = '<p class="atual">' + (atual ? 'Sem letra sincronizada ainda — use “Trocar letra”.' : 'Escolha uma música pronta na fila 🎤') + '</p>';
+    caixa.innerHTML = '<p class="atual">' + (atual ? 'Sem letra sincronizada ainda — use “Trocar letra”.' : 'Peça uma música na fila — ela entra sozinha 🎤') + '</p>';
     return;
   }
   linhas.forEach((l, i) => {
@@ -1031,7 +1803,15 @@ function aplicarVolumes(){
   audios.vocal.volume = $('vol-vocal').value/100;
   audios.backing.volume = $('vol-backing').value/100;
 }
-['vol-inst','vol-vocal','vol-backing'].forEach(id => $(id).addEventListener('input', aplicarVolumes));
+let volumesTimer;
+['vol-inst','vol-vocal','vol-backing'].forEach(id =>
+  $(id).addEventListener('input', () => {
+    aplicarVolumes();
+    clearTimeout(volumesTimer);
+    volumesTimer = setTimeout(() => post('/api/palco/volumes', {
+      token, inst: $('vol-inst').value, vocal: $('vol-vocal').value,
+      backing: $('vol-backing').value}).catch(()=>{}), 250);
+  }));
 $('tam-letra').addEventListener('input', e => document.querySelectorAll('#letra p').forEach(p => p.style.fontSize = e.target.value + 'px'));
 $('contraste').addEventListener('input', e => $('veu').style.opacity = e.target.value/100);
 
@@ -1040,27 +1820,18 @@ function sincronizarAudios(){
   for(const a of [audios.vocal, audios.backing])
     if(a.src && Math.abs(a.currentTime - t) > 0.25) a.currentTime = t;
 }
-$('btn-tocar').onclick = () => {
-  if(!atual){ alert('Escolha uma música pronta na fila primeiro.'); return; }
-  if(audios.inst.paused){
-    sincronizarAudios();
-    audios.inst.play(); if(audios.vocal.src) audios.vocal.play(); if(audios.backing.src) audios.backing.play().catch(()=>{});
-    $('btn-tocar').textContent = '⏸ Pausar';
-  }else{
-    Object.values(audios).forEach(a => a.pause());
-    $('btn-tocar').textContent = '▶ Cantar';
+audios.inst.addEventListener('ended', async () => {
+  // Fim natural: conta nos recordes e avança sozinho pra contagem
+  // da próxima. Pular (voto/forçado) nunca passa por aqui.
+  const terminada = atual;
+  palcoFase = 'livre'; designadoId = null;
+  if(terminada){
+    try{
+      await post('/api/historico/cantada', {id: terminada.id, token});
+      atualizarHistorico(); atualizarRecordes();
+    }catch(e){}
   }
-};
-$('btn-parar').onclick = () => {
-  Object.values(audios).forEach(a => { a.pause(); a.currentTime = 0; });
-  $('btn-tocar').textContent = '▶ Cantar'; linhaAtual = -1; destacar();
-};
-audios.inst.addEventListener('ended', () => {
-  $('btn-tocar').textContent = '▶ Cantar';
-  // Fim natural da reprodução: só agora conta nos recordes (cantada, tocadas nas salas e maior sessão)
-  // de quem pediu. Pular (voto ou skip forçado) nunca passa por aqui.
-  if(atual) post('/api/historico/cantada', {id: atual.id, token})
-    .then(() => { atualizarHistorico(); atualizarRecordes(); }).catch(()=>{});
+  avancarPalco();
 });
 
 function destacar(){
@@ -1077,37 +1848,92 @@ setInterval(() => {
   if(i !== linhaAtual){ linhaAtual = i; destacar(); }
 }, 200);
 
-// tela cheia + esconder controles
-let esconderTimer;
-$('btn-tela').onclick = () => {
-  const palco = $('palco');
-  if(document.fullscreenElement) document.exitFullscreen();
-  else palco.requestFullscreen && palco.requestFullscreen();
-};
-document.addEventListener('fullscreenchange', () => $('palco').classList.toggle('tela-cheia', !!document.fullscreenElement));
-$('palco').addEventListener('mousemove', () => {
+// ---------- fullscreen pra sempre + barrinha de votação
+// O navegador só entra em fullscreen com gesto do usuário: um clique
+// inicial do host liga, e depois ele se mantém passando de música pra
+// música (contagem de 10s incluída) — nada no fluxo automático sai do
+// fullscreen. Controles aparecem ao mexer o mouse/toque e somem
+// sozinhos. Se o navegador sair (Esc etc.), botão discreto pra voltar.
+let esconderTimer, querFullscreen = false;
+function alturaControles(){
+  const h = $('controles').offsetHeight || 120;
+  $('palco').style.setProperty('--controles-h', h + 'px');
+}
+function mostrarControlesTemporario(){
+  if(!document.fullscreenElement) return;
   $('palco').classList.remove('esconder');
   clearTimeout(esconderTimer);
-  if(document.fullscreenElement) esconderTimer = setTimeout(()=>$('palco').classList.add('esconder'), 3500);
+  esconderTimer = setTimeout(() => $('palco').classList.add('esconder'), 3500);
+}
+function entrarFullscreen(){
+  querFullscreen = true;
+  const palco = $('palco');
+  if(!document.fullscreenElement && palco.requestFullscreen)
+    palco.requestFullscreen().catch(()=>{});
+}
+$('btn-tela').onclick = () => {
+  if(document.fullscreenElement){
+    querFullscreen = false;
+    document.exitFullscreen();
+  }else entrarFullscreen();
+};
+$('btn-voltar-fullscreen').onclick = entrarFullscreen;
+document.addEventListener('fullscreenchange', () => {
+  const dentro = !!document.fullscreenElement;
+  $('palco').classList.toggle('tela-cheia', dentro);
+  $('btn-tela').textContent = dentro ? '⛶ Sair da tela cheia' : '⛶ Tela cheia';
+  // saiu sem pedir (Esc/navegador): botão discreto pra voltar
+  $('btn-voltar-fullscreen').style.display =
+    (!dentro && querFullscreen && ehHost) ? '' : 'none';
+  if(dentro) mostrarControlesTemporario(); // controles somem sozinhos
+  else $('palco').classList.remove('esconder');
+  alturaControles();
 });
+for(const ev of ['mousemove', 'pointermove', 'touchstart'])
+  $('palco').addEventListener(ev, mostrarControlesTemporario, {passive: true});
+window.addEventListener('resize', alturaControles);
+alturaControles();
 
 // ---------- voto para pular / pular à força
 async function atualizarPalco(){
   let d;
   try{ d = await api('/api/palco?token=' + encodeURIComponent(token)); }catch{ return; }
+  tocandoServidorId = d.tocando_id;
+  palcoPausado = !!d.pausado;
+  palcoPodePausar = !!d.pode_pausar;
+  desprendidoAtivo = !!d.desprendido_ativo;
+  driverServidor = d.driver || null;
+  if(d.volumes && JSON.stringify(d.volumes) !== JSON.stringify(volumesServidor)){
+    volumesServidor = d.volumes;
+    // volumes comandados da janela principal refletem na desprendida
+    if(PALCO_DESPRENDIDO || desprendidoAtivo){
+      $('vol-inst').value = d.volumes.inst;
+      $('vol-vocal').value = d.volumes.vocal;
+      $('vol-backing').value = d.volumes.backing;
+      aplicarVolumes();
+    }
+  }
+  $('btn-desprender').style.display =
+    (ehHost && !PALCO_DESPRENDIDO) ? '' : 'none';
   const tocando = !!d.tocando_id;
   $('btn-votar-pular').style.display = tocando ? '' : 'none';
   $('btn-votar-pular').textContent = d.meu_voto
-    ? `⏭️ Você votou para pular (${d.votos}/${d.maioria})`
-    : `⏭️ Votar para pular (${d.votos}/${d.maioria} · ${d.presentes} presentes)`;
+    ? `⏭️ Você votou para pular (${d.votos} de ${d.maioria} votos necessários)`
+    : `⏭️ Votar para pular (${d.votos} de ${d.maioria} votos · 60% de ${d.presentes} presentes)`;
   $('btn-votar-pular').disabled = d.meu_voto;
   $('btn-pular').style.display = (tocando && d.pode_forcar) ? '' : 'none';
-  // palco do host/moderador segue o pulo: carrega a próxima e já toca
-  if((ehHost || meuTipo === 'moderador') && atual && d.tocando_id !== atual.id){
-    const proxima = fila.find(m => m.id === d.tocando_id);
-    if(proxima && proxima.estado === 'pronto') carregar(proxima, true);
-    else if(!d.tocando_id){ Object.values(audios).forEach(a => a.pause()); $('btn-tocar').textContent = '▶ Cantar'; }
-  }
+  // barrinha pequenininha no palco: só com votação aberta (alguém já
+  // votou); some quando não há votação
+  const barra = $('barra-votacao');
+  if(tocando && d.votos > 0){
+    $('barra-votacao-texto').textContent =
+      `⏭️ Votação para pular: ${d.votos} de ${d.maioria} votos (60% de ${d.presentes} presentes)`;
+    $('barra-votacao-progresso').style.width =
+      Math.min(100, (d.votos / Math.max(1, d.maioria)) * 100) + '%';
+    barra.classList.add('visivel');
+  }else barra.classList.remove('visivel');
+  alturaControles();
+  motorPalco();
 }
 $('btn-votar-pular').onclick = async () => {
   const entrada = entradaObrigatoria(); if(!entrada) return;
@@ -1122,26 +1948,337 @@ $('btn-pular').onclick = async () => {
   catch(err){ alert(err.message); }
 };
 setInterval(atualizarPalco, 2000); atualizarPalco();
+// heartbeat do motor: quem toca avisa fase/posição/contagem; a outra
+// janela adota sem recomeçar. Desprendido vivo = principal não toca.
+setInterval(() => {
+  if(!ehHost) return;
+  if(!PALCO_DESPRENDIDO && desprendidoAtivo) return;
+  post('/api/palco/heartbeat', {
+    token, desprendido: PALCO_DESPRENDIDO, fase: palcoFase,
+    posicao: audios.inst.currentTime || 0,
+    contagem_restante: contagemRestante,
+    musica_id: atual ? atual.id : tocandoServidorId,
+  }).catch(()=>{});
+}, 2000);
+// ---------- retorno de microfone (host/palco desprendido) ----------
+// Cantou no mic, sai na caixa junto com a música: Web Audio com
+// latencyHint interativo e sem processamento que adiciona atraso
+// (echoCancellation/noiseSuppression/autoGainControl desligados).
+// Detecção automática: enumera entradas, evita virtuais/loopback,
+// mostra dispositivo + medidor VU e estima a latência digital.
+// Sem promessa de zero delay: o atraso final depende do
+// hardware/driver (interface com ASIO no Windows reduz muito;
+// microfone USB comum pode ter alguns ms).
+let micCtx = null, micStream = null, micGain = null, micAnalyser = null;
+let micWet = null, micLigado = false, micMudo = false, micDeviceId = null;
+let micHint = 'interactive', micAjustesFeitos = new Set();
+let micUltimoAjuste = 0;
+const MIC_VIRTUAL = /virtual|loopback|stereo mix|mixagem|cable|voicemeeter|obs|vb-audio|blackhole|soundflower/i;
+
+function micStatus(txt){ $('mic-status').textContent = txt; }
+
+async function micListarDispositivos(){
+  if(!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices)
+    return [];
+  const todos = await navigator.mediaDevices.enumerateDevices();
+  return todos.filter(d => d.kind === 'audioinput');
+}
+
+function micMelhorCandidato(dispositivos){
+  const reais = dispositivos.filter(d => !MIC_VIRTUAL.test(d.label || ''));
+  const lista = reais.length ? reais : dispositivos;
+  return lista.find(d => d.deviceId === 'default') || lista[0] || null;
+}
+
+async function micAtualizarSelect(selecionado){
+  const dispositivos = await micListarDispositivos();
+  const sel = $('mic-dispositivo');
+  sel.innerHTML = '';
+  dispositivos.forEach((d, i) => {
+    const op = document.createElement('option');
+    op.value = d.deviceId;
+    op.textContent = d.label || ('Microfone ' + (i + 1));
+    sel.appendChild(op);
+  });
+  if(selecionado) sel.value = selecionado;
+  return dispositivos;
+}
+
+function micMostrarLatencia(){
+  const el = $('mic-latencia');
+  if(!micCtx){ el.textContent = ''; return; }
+  const saida = micCtx.outputLatency || micCtx.baseLatency || 0;
+  const faixa = micStream && micStream.getAudioTracks()[0];
+  const cfg = faixa && faixa.getSettings ? faixa.getSettings() : {};
+  const entrada = cfg.latency || 0;
+  if(!saida && !entrada){
+    el.textContent = '⏱ Latência: não foi possível medir neste navegador.';
+    return;
+  }
+  const ms = Math.round((saida + entrada) * 1000);
+  const leitura = ms <= 15 ? 'ótimo, praticamente imperceptível'
+    : ms <= 35 ? 'perceptível de leve pra quem canta'
+    : 'alto, dá pra sentir o atraso';
+  el.textContent = '⏱ Latência estimada do caminho digital: ~' + ms +
+    ' ms (' + leitura + '). É uma estimativa do navegador — não mede ' +
+    'o atraso acústico caixa→microfone.' +
+    (ms > 35 ? ' Pra reduzir: use fone, interface de áudio/ASIO no ' +
+      'Windows, feche programas de áudio e tente outro dispositivo.' : '');
+}
+
+function micVU(){
+  if(!micLigado || !micAnalyser) return;
+  const dados = new Uint8Array(micAnalyser.fftSize);
+  micAnalyser.getByteTimeDomainData(dados);
+  let soma = 0;
+  for(let i = 0; i < dados.length; i++){
+    const v = (dados[i] - 128) / 128;
+    soma += v * v;
+  }
+  const rms = Math.sqrt(soma / dados.length);
+  $('mic-vu-nivel').style.width =
+    Math.min(100, Math.round(rms * 320)) + '%';
+  requestAnimationFrame(micVU);
+}
+
+function micImpulsoReverb(ctx){
+  const dur = Math.floor(ctx.sampleRate * 1.4);
+  const buffer = ctx.createBuffer(2, dur, ctx.sampleRate);
+  for(let canal = 0; canal < 2; canal++){
+    const dados = buffer.getChannelData(canal);
+    for(let i = 0; i < dur; i++)
+      dados[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / dur, 2.6);
+  }
+  return buffer;
+}
+
+async function micLigar(deviceId){
+  if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+    micStatus('⚠ Este navegador não expõe microfone (getUserMedia).');
+    return;
+  }
+  micDesligar(false);
+  try{
+    const audio = {echoCancellation: false, noiseSuppression: false,
+                   autoGainControl: false, latency: 0};
+    if(deviceId) audio.deviceId = {exact: deviceId};
+    micStream = await navigator.mediaDevices.getUserMedia({audio});
+  }catch(e){
+    micStatus(e && e.name === 'NotAllowedError'
+      ? '⚠ Permissão do microfone negada. Libere o microfone pro site ' +
+        'no navegador e tente de novo — o jogo segue sem retorno.'
+      : '⚠ Nenhum microfone disponível ou ele está em uso por outro ' +
+        'programa. Conecte um e tente de novo.');
+    $('mic-latencia').textContent = '';
+    return;
+  }
+  // com permissão, os rótulos aparecem: detecta e troca pro melhor
+  const dispositivos = await micListarDispositivos();
+  const faixa = micStream.getAudioTracks()[0];
+  const atualId = faixa && faixa.getSettings
+    ? faixa.getSettings().deviceId : null;
+  if(!deviceId){
+    const melhor = micMelhorCandidato(dispositivos);
+    const atual = dispositivos.find(d => d.deviceId === atualId);
+    if(melhor && atual && MIC_VIRTUAL.test(atual.label || '') &&
+       melhor.deviceId !== atualId){
+      return micLigar(melhor.deviceId);
+    }
+  }
+  micCtx = new (window.AudioContext || window.webkitAudioContext)(
+    {latencyHint: micHint});
+  const fonte = micCtx.createMediaStreamSource(micStream);
+  micAnalyser = micCtx.createAnalyser();
+  micAnalyser.fftSize = 512;
+  micGain = micCtx.createGain();
+  micGain.gain.value = micMudo ? 0 : $('vol-mic').value / 100;
+  const convolver = micCtx.createConvolver();
+  convolver.buffer = micImpulsoReverb(micCtx);
+  micWet = micCtx.createGain();
+  micWet.gain.value = $('mic-reverb').checked ? 0.22 : 0;
+  fonte.connect(micAnalyser);
+  fonte.connect(micGain);
+  micGain.connect(micCtx.destination);
+  micGain.connect(convolver);
+  convolver.connect(micWet);
+  micWet.connect(micCtx.destination);
+  micLigado = true;
+  micDeviceId = atualId || deviceId || null;
+  await micAtualizarSelect(micDeviceId);
+  const rotulo = (dispositivos.find(d => d.deviceId === micDeviceId) || {})
+    .label || faixa.label || 'microfone padrão';
+  micStatus('🎤 Usando: ' + rotulo +
+    ' — fale/cante e veja o medidor de sinal mexer.');
+  $('btn-mic').textContent = '🎤 Desligar microfone';
+  $('btn-mic-mudo').style.display = '';
+  micMostrarLatencia();
+  micVU();
+}
+
+function micDesligar(atualizarUi = true){
+  micLigado = false;
+  if(micStream) micStream.getTracks().forEach(t => t.stop());
+  if(micCtx) micCtx.close().catch(()=>{});
+  micStream = micCtx = micGain = micAnalyser = micWet = null;
+  $('mic-vu-nivel').style.width = '0%';
+  if(atualizarUi){
+    $('btn-mic').textContent = '🎤 Ligar microfone';
+    $('btn-mic-mudo').style.display = 'none';
+    micStatus('Microfone desligado.');
+    $('mic-latencia').textContent = '';
+  }
+}
+
+$('btn-mic').onclick = () => micLigado ? micDesligar() : micLigar();
+$('btn-mic-mudo').onclick = () => {
+  micMudo = !micMudo;
+  if(micGain) micGain.gain.value = micMudo ? 0 : $('vol-mic').value / 100;
+  $('btn-mic-mudo').textContent = micMudo ? '🔊 Tirar do mudo' : '🔇 Mudo rápido';
+};
+$('vol-mic').addEventListener('input', () => {
+  if(micGain && !micMudo) micGain.gain.value = $('vol-mic').value / 100;
+});
+$('mic-reverb').addEventListener('change', () => {
+  if(micWet) micWet.gain.value = $('mic-reverb').checked ? 0.22 : 0;
+});
+$('mic-dispositivo').addEventListener('change', e => {
+  if(micLigado) micLigar(e.target.value);
+});
+if(navigator.mediaDevices && navigator.mediaDevices.addEventListener){
+  navigator.mediaDevices.addEventListener('devicechange', async () => {
+    const dispositivos = await micAtualizarSelect(micDeviceId);
+    if(micLigado && micDeviceId &&
+       !dispositivos.some(d => d.deviceId === micDeviceId)){
+      micStatus('⚠ O microfone sumiu — reconectando no padrão…');
+      micLigar();
+    }
+  });
+}
+setInterval(() => {
+  $('mic').style.display = ehHost ? '' : 'none';
+}, 1000);
+
+// Autorregulação on-demand (princípio do Igor): o jogador só liga o
+// microfone e canta — o jogo monitora a latência durante a noite e,
+// se ela subir ou o dispositivo degradar, reajusta sozinho sem pedir
+// nada: recria o caminho de áudio com buffer menor, garante os
+// processamentos que atrasam desligados e troca pra um dispositivo
+// melhor se o atual estiver ruim. Só um avisinho discreto do que fez.
+function micLatenciaMs(){
+  if(!micCtx) return null;
+  const saida = micCtx.outputLatency || micCtx.baseLatency || 0;
+  const faixa = micStream && micStream.getAudioTracks()[0];
+  const cfg = faixa && faixa.getSettings ? faixa.getSettings() : {};
+  const entrada = cfg.latency || 0;
+  if(!saida && !entrada) return null;
+  return Math.round((saida + entrada) * 1000);
+}
+
+async function micAutorregular(){
+  if(!micLigado || !micCtx) return;
+  if(micCtx.state === 'suspended'){ micCtx.resume().catch(()=>{}); return; }
+  const ms = micLatenciaMs();
+  if(ms === null || ms <= 35) return;
+  if(Date.now() - micUltimoAjuste < 15000) return;
+  const faixa = micStream && micStream.getAudioTracks()[0];
+  const cfg = faixa && faixa.getSettings ? faixa.getSettings() : {};
+  // 1) navegador ligou processamento que atrasa apesar do pedido?
+  if((cfg.echoCancellation || cfg.noiseSuppression ||
+      cfg.autoGainControl) && !micAjustesFeitos.has('processamento')){
+    micAjustesFeitos.add('processamento');
+    micUltimoAjuste = Date.now();
+    micStatus('🔧 Ajustei automaticamente: desliguei processamentos ' +
+      'que atrasam a voz (latência estava ~' + ms + ' ms).');
+    return micLigar(micDeviceId);
+  }
+  // 2) buffer menor: recria o caminho de áudio pedindo o mínimo
+  if(micHint !== 0 && !micAjustesFeitos.has('buffer')){
+    micAjustesFeitos.add('buffer');
+    micHint = 0;
+    micUltimoAjuste = Date.now();
+    micStatus('🔧 Ajustei automaticamente: buffer de áudio menor pra ' +
+      'reduzir o atraso (estava ~' + ms + ' ms).');
+    return micLigar(micDeviceId);
+  }
+  // 3) dispositivo degradou: tenta outro real, melhor candidato
+  if(!micAjustesFeitos.has('dispositivo')){
+    const dispositivos = await micListarDispositivos();
+    const outro = dispositivos.find(d =>
+      d.deviceId !== micDeviceId && !MIC_VIRTUAL.test(d.label || ''));
+    if(outro){
+      micAjustesFeitos.add('dispositivo');
+      micUltimoAjuste = Date.now();
+      micStatus('🔧 Ajustei automaticamente: troquei pro microfone "' +
+        (outro.label || 'alternativo') + '" (o atual estava com ~' +
+        ms + ' ms de atraso).');
+      return micLigar(outro.deviceId);
+    }
+  }
+}
+setInterval(micAutorregular, 5000);
+
+$('btn-desprender').onclick = () => {
+  window.open('/palco', 'karaoke-palco-desprendido',
+              'width=1280,height=720');
+};
+if(PALCO_DESPRENDIDO){
+  const btnTv = $('btn-desprender-tv');
+  btnTv.classList.add('visivel');
+  btnTv.onclick = () => {
+    btnTv.classList.remove('visivel');
+    somLiberado = true;
+    entrarFullscreen();
+    mostrarControlesTemporario();
+    motorPalco();
+  };
+}
 
 // ---------- trocar letra / fundo
 function abrirDialogo(html){ $('dialogo-conteudo').innerHTML = html; $('dialogo').showModal(); }
 $('btn-letra').onclick = async () => {
   if(!atual){ alert('Carregue uma música primeiro.'); return; }
-  abrirDialogo('<h3>Buscar letra sincronizada</h3><div class="linha"><input id="d-artista" placeholder="Artista"><input id="d-musica" placeholder="Música"><button id="d-buscar">Buscar</button></div><div id="d-resultados"></div>');
+  abrirDialogo('<h3>Trocar letra sincronizada</h3>' +
+    '<p class="fraco">O jogo guarda até 5 letras candidatas desta música ' +
+    '(melhor primeiro, já aplicada). Troque na hora, sem baixar de novo — ' +
+    'a escolha fica salva.</p><div id="d-candidatas"><p class="fraco">Carregando candidatas…</p></div>' +
+    '<h4>Buscar outra letra</h4><div class="linha"><input id="d-artista" placeholder="Artista">' +
+    '<input id="d-musica" placeholder="Música"><button id="d-buscar">Buscar</button></div>' +
+    '<div id="d-resultados"></div>');
   const partes = atual.titulo.split(' - ');
   if(partes.length > 1){ $('d-artista').value = partes[0]; $('d-musica').value = partes.slice(1).join(' - '); }
   else $('d-musica').value = atual.titulo;
+  const fonte = c => [c.artista, c.musica].filter(Boolean).join(' — ') +
+    (c.album ? ' · ' + c.album : '') + (c.duracao ? ' · ' + dur(c.duracao) : '');
+  const aplicar = async dados => {
+    const r = await post('/api/fila/letra', {id: atual.id, token, ...dados});
+    atual.letra = r.letra; atual.letra_info = r.letra_info;
+    atual.letra_indice = r.indice; atual.letra_candidatas = r.candidatas;
+    montarLetra(); $('dialogo').close(); atualizarFila();
+  };
+  try{
+    const {candidatas, indice} = await api(
+      '/api/fila/letra-candidatas?id=' + encodeURIComponent(atual.id) +
+      '&token=' + encodeURIComponent(token));
+    const caixa = $('d-candidatas'); caixa.innerHTML = '';
+    if(!candidatas.length)
+      caixa.innerHTML = '<p class="fraco">Nenhuma candidata guardada ainda — busque abaixo.</p>';
+    candidatas.forEach((c, i) => {
+      const div = document.createElement('div'); div.className = 'resultado';
+      div.innerHTML = `<div class="info"><div class="titulo">${i+1}. ${esc(fonte(c))}</div>` +
+        `<div class="fraco">${i === indice ? '✓ usando agora' : 'candidata guardada'}</div></div>` +
+        `<button ${i === indice ? 'disabled' : ''}>Usar esta</button>`;
+      div.querySelector('button').onclick = () => aplicar({indice: i});
+      caixa.appendChild(div);
+    });
+  }catch(err){ $('d-candidatas').innerHTML = '<p class="fraco">' + esc(err.message) + '</p>'; }
   $('d-buscar').onclick = async () => {
     $('d-resultados').innerHTML = '<p class="fraco">Buscando no LRCLib…</p>';
     const {candidatos} = await api(`/api/letra?artista=${encodeURIComponent($('d-artista').value)}&musica=${encodeURIComponent($('d-musica').value)}`);
     $('d-resultados').innerHTML = candidatos.length ? '' : '<p class="fraco">Nenhuma letra sincronizada encontrada.</p>';
     for(const c of candidatos){
       const div = document.createElement('div'); div.className = 'resultado';
-      div.innerHTML = `<div class="info"><div class="titulo">${esc(c.artista)} — ${esc(c.musica)}</div><div class="fraco">${esc(c.album||'')}</div></div><button>Usar esta</button>`;
-      div.querySelector('button').onclick = async () => {
-        await post('/api/fila/atualizar', {id: atual.id, letra: c.sincronizada, letra_info: c.artista + ' — ' + c.musica});
-        atual.letra = c.sincronizada; montarLetra(); $('dialogo').close(); atualizarFila();
-      };
+      div.innerHTML = `<div class="info"><div class="titulo">${esc(fonte(c))}</div></div><button>Usar esta</button>`;
+      div.querySelector('button').onclick = () => aplicar({candidata: c});
       $('d-resultados').appendChild(div);
     }
   };
@@ -1159,7 +2296,7 @@ $('btn-arte').onclick = async () => {
       img.src = r.arte_pequena; img.title = (r.artista||'') + ' — ' + (r.album||'');
       img.onclick = async () => {
         await post('/api/fila/atualizar', {id: atual.id, arte: r.arte});
-        atual.arte = r.arte; montarArte(); $('dialogo').close(); atualizarFila();
+        atual.arte = r.arte; atual.fundo = r.arte; montarArte(); $('dialogo').close(); atualizarFila();
       };
       $('d-resultados').appendChild(img);
     }
