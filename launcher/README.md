@@ -14,7 +14,8 @@ sem launcher — os dois caminhos coexistem.
 1. Baixe o **pacote completo** (`karaoke-launcher-completo.zip`, ~95 MB —
    é grande por causa dos binários embutidos) e descompacte numa pasta sua
    (ex.: `C:\Karaoke da Galera`). Evite pastas protegidas do Windows.
-2. Dê dois cliques em **`iniciar-launcher.bat`** (Windows) ou rode
+2. Dê dois cliques em **`Karaokê da Galera.exe`** (Windows — ícone de
+   microfone dourado, **sem abrir cmd/console, nunca**) ou rode
    **`./iniciar-launcher.sh`** (Linux/Mac).
    - O pacote completo já traz **tudo embutido**: Python (com a janelinha
      do launcher), ffmpeg e o jogo já instalado — **não precisa instalar
@@ -49,7 +50,7 @@ launcher guarda sozinho antes de atualizar.
 
 ```
 pasta do launcher/
-├── launcher.py  config.json  iniciar-launcher.bat/.sh
+├── Karaokê da Galera.exe  launcher.py  config.json  karaoke.ico
 ├── python/  ffmpeg/     embutidos no pacote (quando houver)
 ├── jogo/                o karaokê (app.py, static/, …)
 │   └── data/            dados da galera — nunca sobrescritos
@@ -134,16 +135,18 @@ aviso ao fechar, limite de gigas, pasta de músicas e migração do legado.
 
 ## Limitações honestas
 
-- A interface gráfica (tkinter) e o `iniciar-launcher.bat` não foram
-  testados num Windows real — o ambiente de desenvolvimento é Linux sem
-  tela. O núcleo (verificar/baixar/aplicar/rollback) é o mesmo código da
+- O `.exe` é um stub nativo GUI (WinMain) compilado no Linux com
+  clang/lld (`construir_exe.py`, fontes em `exe/`); ele sobe o launcher
+  com o `pythonw.exe` embutido, então nenhum console abre. O binário é
+  PE32+ GUI x86-64 verificado por inspeção, mas ainda não foi executado
+  num Windows real — o ambiente de desenvolvimento é Linux sem tela.
+  O núcleo (verificar/baixar/aplicar/rollback) é o mesmo código da
   janelinha e foi testado de ponta a ponta pela linha de comando.
-- Ainda não há um `.exe` único do launcher; ele roda com o Python
-  embutido do pacote (ou o Python instalado, se houver). Gerar um `.exe`
-  com PyInstaller num Windows é o passo natural quando migrar para o
-  GitHub.
-- A fonte GitHub está implementada e pré-configurada, mas só será
-  exercitada de verdade quando o repositório do Igor existir.
+- Quem já tinha o launcher antigo recebe o `.exe` pela atualização:
+  ela traz o executável dentro de `jogo/` e, na primeira abertura, o
+  jogo instala `.exe` + launcher novo + ícone na pasta mãe, cria atalho
+  na Área de Trabalho e apaga o `.bat`. É abrir pelo `.bat` uma última
+  vez e depois só pelo `.exe`, sem console.
 
 © 2026 Igor Gabriel de Souza Vieira
 

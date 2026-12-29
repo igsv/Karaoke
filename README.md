@@ -16,8 +16,12 @@ Não há website. Para jogar:
 1. Abra a **Release mais recente** deste repositório
    (`igsv/Karaoke` → Releases) e baixe
    `karaoke-launcher-completo.zip`.
-2. Extraia e abra `iniciar-launcher.bat` (Windows). O pacote já traz
+2. Extraia e abra **`Karaokê da Galera.exe`** (Windows, ícone de
+   microfone dourado, sem abrir cmd/console). O pacote já traz
    Python e ffmpeg embutidos; não precisa instalar nada.
+   Quem já tinha o launcher antigo recebe o `.exe` pela atualização
+   automática (abre pelo `.bat` uma última vez; o jogo instala o `.exe`,
+   cria atalho e aposenta o `.bat`).
 3. O launcher confere a Release mais recente do GitHub
    (`manifest.json`) e, havendo versão nova, baixa só os arquivos
    alterados. Dados da noite (`data/`) nunca são tocados.

@@ -50,14 +50,107 @@ CONTAS_FILE = DATA / "contas.json"
 RECORDES_FILE = DATA / "recordes.json"
 PALCO_FILE = DATA / "palco.json"
 PORT_PADRAO = 8765
-VERSAO = "1.2.0"  # X.Y.Z do Igor: X = versão definitiva do jogo (1),
+VERSAO = "1.2.1"  # X.Y.Z do Igor: X = versão definitiva do jogo (1),
 # Y = patch oficial/build publicado (0 — tudo que publicar agora é 1.0),
-# Z = número interno de trabalho (0 após publicar). Versão publicada: 1.2.0 (2026-12-29, botão Feedback).
+# Z = número interno de trabalho (0 após publicar). Versão publicada: 1.2.1 (2026-12-29, .exe sem console/cmd).
 
 # pacote portable: ffmpeg embutido (pasta ffmpeg/) entra no PATH sozinho
 _ffmpeg_local = ROOT / "ffmpeg"
 if _ffmpeg_local.is_dir():
     os.environ["PATH"] = str(_ffmpeg_local) + os.pathsep + os.environ.get("PATH", "")
+
+
+# ---------------------------------------------------------------------------
+# Migração automática do launcher antigo (.bat) para o .exe (1.2.1)
+#
+# Limitação real: o launcher antigo só atualiza arquivos dentro de jogo/
+# (o manifesto não pode escrever na pasta mãe). Então a atualização traz o
+# .exe, o launcher novo e o ícone DENTRO de jogo/ (com hash no manifesto),
+# e na primeira abertura o próprio jogo instala tudo na pasta mãe, cria o
+# atalho na Área de Trabalho e aposenta o iniciar-launcher.bat. A pessoa
+# abre pelo .bat uma última vez; daí em diante é só o .exe, sem console.
+def _sha256(caminho):
+    h = hashlib.sha256()
+    with open(caminho, "rb") as f:
+        for bloco in iter(lambda: f.read(1024 * 256), b""):
+            h.update(bloco)
+    return h.hexdigest()
+
+
+def _criar_atalho_windows(exe, pasta):
+    """Atalho na Área de Trabalho via PowerShell oculto (sem console)."""
+    desktop = Path.home() / "Desktop"
+    if not desktop.is_dir():
+        desktop = Path.home() / "Área de Trabalho"
+    if not desktop.is_dir():
+        return False
+    atalho = desktop / "Karaokê da Galera.lnk"
+    if atalho.exists():
+        return True
+    script = (
+        "$s=(New-Object -ComObject WScript.Shell).CreateShortcut("
+        f"'{atalho}');$s.TargetPath='{exe}';"
+        f"$s.WorkingDirectory='{pasta}';"
+        f"$s.IconLocation='{exe},0';$s.Save()")
+    try:
+        subprocess.run(
+            ["powershell", "-NoProfile", "-WindowStyle", "Hidden",
+             "-Command", script],
+            capture_output=True, timeout=30,
+            creationflags=0x08000000)  # CREATE_NO_WINDOW
+        return atalho.exists()
+    except Exception:
+        return False
+
+
+def instalar_exe_na_pasta_mae(raiz=None, forcar=False):
+    """Instala .exe/launcher/ícone na pasta mãe. Retorna dict do que fez.
+
+    Só age no layout do launcher (jogo/ dentro da pasta da instalação,
+    com launcher.py e python/pythonw.exe ao lado). Fora disso (dev,
+    portable solto) não faz nada.
+    """
+    raiz = Path(raiz or ROOT)
+    mae = raiz.parent
+    resultado = {"instalado": False, "atalho": False, "bat_aposentado": False}
+    if not forcar and os.name != "nt":
+        return resultado
+    if not ((mae / "launcher.py").exists()
+            and (mae / "python" / "pythonw.exe").exists()):
+        return resultado
+    cargas = [("Karaoke-da-Galera.exe", "Karaokê da Galera.exe"),
+              ("launcher.py", "launcher.py"),
+              ("karaoke.ico", "karaoke.ico")]
+    try:
+        for origem_nome, destino_nome in cargas:
+            origem, destino = raiz / origem_nome, mae / destino_nome
+            if not origem.exists():
+                continue
+            if destino.exists() and _sha256(origem) == _sha256(destino):
+                continue
+            temporario = destino.with_suffix(destino.suffix + ".novo")
+            shutil.copyfile(origem, temporario)
+            os.replace(temporario, destino)
+            resultado["instalado"] = True
+        exe = mae / "Karaokê da Galera.exe"
+        if exe.exists():
+            if os.name == "nt":
+                resultado["atalho"] = _criar_atalho_windows(exe, mae)
+            bat = mae / "iniciar-launcher.bat"
+            if bat.exists():
+                bat.unlink()
+                resultado["bat_aposentado"] = True
+            marcador = mae / ".launcher" / "exe-instalado.json"
+            marcador.parent.mkdir(exist_ok=True)
+            marcador.write_text(json.dumps(
+                {"versao": VERSAO, **resultado}, ensure_ascii=False),
+                encoding="utf-8")
+    except Exception:
+        pass  # migração nunca pode impedir a noite de karaokê
+    return resultado
+
+
+threading.Thread(target=instalar_exe_na_pasta_mae, daemon=True).start()
 
 DATA.mkdir(exist_ok=True)
 MEDIA.mkdir(exist_ok=True)
@@ -1117,8 +1210,15 @@ def achar(mid):
     return None
 
 
+# No Windows, nenhum processo filho (ffmpeg/yt-dlp) pode abrir console:
+# o Igor não quer cmd aparecendo nunca. CREATE_NO_WINDOW garante isso
+# mesmo rodando a partir do .exe/pythonw (subsistema GUI).
+_SEM_CONSOLE = {"creationflags": 0x08000000} if os.name == "nt" else {}
+
+
 def rodar(cmd, timeout=None):
-    return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+    return subprocess.run(cmd, capture_output=True, text=True,
+                          timeout=timeout, **_SEM_CONSOLE)
 
 
 def tem_comando(nome):

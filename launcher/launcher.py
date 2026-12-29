@@ -7,7 +7,9 @@ deseja atualizar?" e, ao confirmar, baixa só os arquivos que mudaram
 (comparação por hash sha256), sem baixar tudo de novo.
 
 Layout da instalação (pasta do launcher):
-    launcher.py  config.json  iniciar-launcher.bat
+    Karaokê da Galera.exe  launcher.py  config.json  karaoke.ico
+    (o .exe é um stub GUI sem console: sobe python\\pythonw.exe
+     launcher.py — nenhum cmd abre, nunca; ver construir_exe.py)
     python/  ffmpeg/          (embutidos no pacote, quando houver)
     jogo/                     (o karaokê em si: app.py, static/, ...)
         data/                 (dados da galera — NUNCA tocados)
@@ -55,6 +57,8 @@ from pathlib import Path
 
 NOME = "Karaokê da Galera"
 COPYRIGHT = "© 2026 Igor Gabriel de Souza Vieira"
+# Windows: nenhum processo filho abre console/cmd, nunca.
+SEM_CONSOLE = {"creationflags": 0x08000000} if os.name == "nt" else {}
 # Pastas que nunca entram em atualização nem são sobrescritas.
 PROTEGIDAS = ("data",)
 
@@ -381,15 +385,15 @@ class Launcher:
         app = self.jogo / "app.py"
         if not app.exists():
             raise RuntimeError("o karaokê ainda não está instalado — atualize primeiro.")
-        python = self.raiz / "python" / ("python.exe" if os.name == "nt" else "python3")
-        executavel = str(python) if python.exists() else sys.executable
         env = dict(os.environ)
         for pasta in (self.raiz / "ffmpeg", self.jogo / "ffmpeg"):
             if pasta.is_dir():
                 env["PATH"] = str(pasta) + os.pathsep + env.get("PATH", "")
-        self.log("Abrindo o Karaokê da Galera… (feche esta janela para parar)")
-        return subprocess.call([executavel, str(app), "--abrir"],
-                               cwd=self.jogo, env=env)
+        self.log("Abrindo o Karaokê da Galera…")
+        with self._log_jogo() as log:
+            return subprocess.call([self._python(), str(app), "--abrir"],
+                                   cwd=self.jogo, env=env,
+                                   stdout=log, stderr=log, **SEM_CONSOLE)
 
     def abrir_como_jogar(self):
         """Atalho para o guia "Como jogar" da página do jogo (com imagens)."""
@@ -417,8 +421,24 @@ class Launcher:
                    or f"http://localhost:{self.config.get('porta', 8765)}").rstrip("/")
 
     def _python(self):
-        python = self.raiz / "python" / ("python.exe" if os.name == "nt" else "python3")
+        # pythonw.exe = variante GUI, sem console. É ele que sobe o jogo.
+        if os.name == "nt":
+            for nome in ("pythonw.exe", "python.exe"):
+                python = self.raiz / "python" / nome
+                if python.exists():
+                    return str(python)
+            # rodando pelo .exe/pythonw, sys.executable já é sem console;
+            # se for python.exe, troca pelo irmão pythonw.exe quando houver.
+            atual = Path(sys.executable)
+            irmao = atual.with_name("pythonw.exe")
+            return str(irmao) if irmao.exists() else sys.executable
+        python = self.raiz / "python" / "python3"
         return str(python) if python.exists() else sys.executable
+
+    def _log_jogo(self):
+        """Saída do jogo vai para arquivo, nunca para um console."""
+        self._garantir_estado()
+        return open(self.estado_dir / "jogo.log", "ab")
 
     def _servidor_responde(self):
         try:
@@ -438,7 +458,8 @@ class Launcher:
         porta = str(self.config.get("porta", 8765))
         subprocess.Popen([self._python(), str(app), "--porta", porta],
                          cwd=self.jogo,
-                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                         **SEM_CONSOLE)
         for _ in range(50):
             if self._servidor_responde():
                 return
@@ -532,8 +553,18 @@ def interface_grafica(launcher: Launcher):
     janela = tk.Tk()
     janela.title(NOME)
     janela.configure(bg=FUNDO)
-    janela.geometry("820x540")
-    janela.minsize(720, 480)
+    janela.geometry("860x560")
+    janela.minsize(740, 500)
+    for icone in (launcher.raiz / "karaoke.ico",
+                  launcher.raiz / "exe" / "karaoke.ico"):
+        if icone.exists():
+            try:
+                janela.iconbitmap(str(icone))
+            except Exception:
+                pass
+            break
+    # faixa dourada no topo, combinando com o ícone (microfone dourado)
+    tk.Frame(janela, bg="#f2b705", height=5).pack(fill="x")
 
     def rotulo(pai, texto, tamanho=11, cor=TEXTO, negrito=False, **kw):
         return tk.Label(pai, text=texto, bg=pai["bg"], fg=cor,
@@ -541,12 +572,18 @@ def interface_grafica(launcher: Launcher):
                         **kw)
 
     def botao(pai, texto, comando, principal=False):
-        return tk.Button(pai, text=texto, command=comando, relief="flat",
-                         cursor="hand2", font=("Segoe UI", 12, "bold"),
-                         bg=DESTAQUE if principal else CARTAO,
-                         fg="white" if principal else TEXTO,
-                         activebackground=DESTAQUE, activeforeground="white",
-                         padx=16, pady=8)
+        b = tk.Button(pai, text=texto, command=comando, relief="flat",
+                      cursor="hand2", font=("Segoe UI", 12, "bold"),
+                      bg=DESTAQUE if principal else CARTAO,
+                      fg="white" if principal else TEXTO,
+                      activebackground="#4a84f5", activeforeground="white",
+                      borderwidth=0, highlightthickness=0,
+                      padx=18, pady=10)
+        fundo = b["bg"]
+        b.bind("<Enter>", lambda _e: b.config(bg="#4a84f5", fg="white"))
+        b.bind("<Leave>", lambda _e: b.config(
+            bg=fundo, fg="white" if principal else TEXTO))
+        return b
 
     def campo(pai, dica, senha=False):
         e = tk.Entry(pai, bg=CAMPO, fg=TEXTO, insertbackground=TEXTO,
@@ -564,7 +601,9 @@ def interface_grafica(launcher: Launcher):
     esquerda.pack(side="left", fill="y", padx=(0, 18))
     esquerda.pack_propagate(False)
 
-    rotulo(esquerda, "🎤 " + NOME, 22, negrito=True).pack(anchor="w")
+    rotulo(esquerda, NOME, 24, negrito=True).pack(anchor="w")
+    rotulo(esquerda, "Cante com a galera, sem depender de vídeo genérico.",
+           10, SUAVE).pack(anchor="w", pady=(2, 0))
     rotulo_versoes = rotulo(esquerda, "", 11, SUAVE)
     rotulo_versoes.pack(anchor="w", pady=(2, 2))
     rotulo_atraso = rotulo(esquerda, "", 11, "#ff5a5a", negrito=True,

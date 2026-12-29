@@ -4,8 +4,8 @@ Registro de tudo que foi feito em cada versão, para podermos voltar
 (rollback) se algo quebrar. Versionamento `X.Y.Z` (correção do Igor,
 2026-12-24): **X** = versão definitiva do jogo (estamos na **1**),
 **Y** = patch oficial/build publicado (agora **2**), **Z** = número
-interno de trabalho (agora **0**, resetado ao publicar). Versão
-publicada: **1.2.0** (2026-12-29). Registros
+interno de trabalho (agora **1**). Versão
+publicada: **1.2.1** (2026-12-29). Registros
 anteriores (1.1.0/1.2.0/1.3.0 etc.) são do esquema antigo, mantidos
 como histórico.
 
@@ -15,6 +15,32 @@ Como fazer rollback:
 - Versão local: usar o zip da versão anterior
   (`karaoke-local-X.Y.Z.zip`); os dados da noite ficam em `data/`
   (fila e histórico) e não são apagados ao trocar de versão.
+
+## 1.2.1 — publicado 2026-12-29 (.exe sem console/cmd)
+
+- **Novo executável `Karaokê da Galera.exe`** com ícone próprio
+  (microfone dourado em fundo azul-marinho, aprovado pelo Igor, com
+  microfone e notinhas um pouco maiores): stub nativo GUI
+  (WinMain, subsistema WINDOWS) que sobe `python\pythonw.exe
+  launcher.py`. **Nenhum cmd/console abre, nunca** — nem no launcher,
+  nem ao jogar (jogo sobe com `pythonw.exe` + `CREATE_NO_WINDOW`, saída
+  em `.launcher/jogo.log`), nem nos processos filhos do jogo
+  (ffmpeg/yt-dlp com `CREATE_NO_WINDOW`).
+- **Sem `.bat`, e quem já tem o launcher antigo recebe pela
+  atualização**: `iniciar-launcher.bat` e `jogo/iniciar.bat` removidos.
+  Limitação real: o launcher antigo só escreve dentro de `jogo/`, então
+  a atualização traz `.exe` + launcher novo + ícone dentro de `jogo/`
+  (hash no manifesto) e, na primeira abertura, o jogo instala tudo na
+  pasta mãe, cria atalho na Área de Trabalho e apaga o `.bat` antigo.
+  A pessoa abre pelo `.bat` uma última vez; depois é só o `.exe`.
+  Quem chega agora baixa o pacote completo novo, já com o `.exe`.
+- Visual do launcher polido: ícone na janela, faixa dourada combinando
+  com o ícone, título maior com subtítulo, botões com hover/respiro.
+- Build reproduzível sem PyInstaller/Windows: `construir_exe.py`
+  (clang + lld-link + llvm-rc/dlltool, stub em `exe/launcher_stub.c`,
+  ícone multi-tamanho em `exe/karaoke.ico`).
+- Rollback: Release v1.2.0 no GitHub / backup do launcher;
+  `data/` não é apagado. Voltar o `.exe` é só apagar o arquivo novo.
 
 ## 1.2.0 — publicado 2026-12-29 (botão Feedback)
 

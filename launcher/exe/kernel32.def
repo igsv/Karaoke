@@ -1,0 +1,8 @@
+LIBRARY kernel32
+EXPORTS
+    GetModuleFileNameW
+    GetCommandLineW
+    CreateProcessW
+    GetFileAttributesW
+    ExitProcess
+    CloseHandle

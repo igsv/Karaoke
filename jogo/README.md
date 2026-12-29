@@ -17,7 +17,7 @@ letra sincronizada e a arte do álbum, e monta o palco na tela.
 
 **No Windows, nada para instalar** 🎉 Este pacote é *portable*: já vem com o
 Python embutido (pasta `python/`, com as dependências) e o ffmpeg embutido
-(pasta `ffmpeg/`). É só descompactar e dar dois cliques no `iniciar.bat`.
+(pasta `ffmpeg/`). É só descompactar e dar dois cliques no `Karaokê da Galera.exe`.
 O caminho recomendado é o **pacote completo do launcher**
 (`karaoke-launcher-completo.zip`, ~95 MB): launcher + Python + ffmpeg +
 jogo já instalado, tudo embutido, sem instalar Python nem nada — ele ainda
@@ -36,12 +36,12 @@ no mesmo Wi-Fi.
 
 ## Como rodar
 
-**Windows:** dê dois cliques em **`iniciar.bat`**.
+**Windows:** dê dois cliques em **`Karaokê da Galera.exe`** (sem cmd/console).
 **Mac/Linux:** abra o terminal nesta pasta e rode **`./iniciar.sh`**.
 
 No Windows portable não há primeira instalação: ele sobe o servidor e abre
-o navegador direto. (Sem o Python embutido, o `iniciar.bat` cria um ambiente
-`.venv` e instala as dependências do `requirements.txt` na primeira vez.)
+o navegador direto, sem console/cmd. Baixe sempre o pacote completo,
+que já traz Python e ffmpeg embutidos.
 
 Para parar: botão **🌙 Encerrar noite** na tela do host (menu principal e
 lobby), fechar a janelinha do launcher, ou `Ctrl+C` na janela do servidor.
@@ -352,8 +352,8 @@ favoritas.
 
 ## Problemas comuns
 
-- **"Python não encontrado"** — instale o Python e, no Windows, marque
-  "Add python.exe to PATH". Feche e abra o `iniciar.bat` de novo.
+- **"Faltou o Python embutido"** — extraia o pacote completo de novo,
+  sem apagar nenhuma pasta, e abra o `Karaokê da Galera.exe`.
 - **Aviso de ffmpeg** — instale o ffmpeg (links acima) e rode de novo.
 - **Busca não retorna nada / erro ao baixar** — confira a internet. O
   YouTube muda as regras de vez em quando; atualizar o yt-dlp costuma
@@ -373,7 +373,7 @@ favoritas.
 
 - `app.py` — o servidor (só biblioteca padrão do Python).
 - `static/index.html` — a interface (busca, fila, histórico e palco).
-- `iniciar.bat` / `iniciar.sh` — sobem tudo com um clique/comando.
+- `Karaokê da Galera.exe` / `iniciar.sh` — sobem tudo com um clique/comando, sem console.
 - `requirements.txt` — dependências básicas (yt-dlp, segno).
 - `requirements-ia.txt` — Demucs opcional para separação por IA.
 
