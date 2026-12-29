@@ -7,6 +7,7 @@ Somente biblioteca padrão do Python no servidor.
 Dependências externas (ver requirements.txt): yt-dlp e segno (QR code).
 Separação de vocal por IA (opcional, ver README): demucs.
 """
+import base64
 import argparse
 import hashlib
 import hmac
@@ -49,9 +50,9 @@ CONTAS_FILE = DATA / "contas.json"
 RECORDES_FILE = DATA / "recordes.json"
 PALCO_FILE = DATA / "palco.json"
 PORT_PADRAO = 8765
-VERSAO = "1.1.0"  # X.Y.Z do Igor: X = versão definitiva do jogo (1),
+VERSAO = "1.2.0"  # X.Y.Z do Igor: X = versão definitiva do jogo (1),
 # Y = patch oficial/build publicado (0 — tudo que publicar agora é 1.0),
-# Z = número interno de trabalho (0 após publicar). Versão publicada: 1.1.0 (2026-12-29, distribuição só pelo GitHub).
+# Z = número interno de trabalho (0 após publicar). Versão publicada: 1.2.0 (2026-12-29, botão Feedback).
 
 # pacote portable: ffmpeg embutido (pasta ffmpeg/) entra no PATH sozinho
 _ffmpeg_local = ROOT / "ffmpeg"
@@ -2472,6 +2473,45 @@ TIPOS = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=u
          ".lrc": "text/plain; charset=utf-8"}
 
 
+
+# ---------------------------------------------------------------- feedback
+FEEDBACK_DIR = DATA / "feedback"
+def salvar_feedback(dados):
+    texto = str(dados.get("texto") or "").strip()
+    if not texto: raise ValueError("escreva o feedback")
+    if len(texto) > 5000: raise ValueError("feedback passa de 5000 caracteres")
+    imagens = dados.get("imagens") or []
+    if not isinstance(imagens, list) or len(imagens) > 5:
+        raise ValueError("no máximo 5 prints")
+    import datetime, secrets
+    agora_dt = datetime.datetime.now()
+    fid = agora_dt.strftime("%Y%m%d-%H%M%S") + "-" + secrets.token_hex(3)
+    pasta = FEEDBACK_DIR / fid; pasta.mkdir(parents=True, exist_ok=True)
+    salvas=[]
+    for i, img in enumerate(imagens,1):
+        if not isinstance(img, dict): raise ValueError("print inválido")
+        b64 = str(img.get("dados") or "")
+        if "," in b64: b64=b64.split(",",1)[1]
+        try: bruto=base64.b64decode(b64, validate=True)
+        except Exception: raise ValueError("print inválido")
+        if len(bruto) > 5*1024*1024: raise ValueError("print passa de 5 MB")
+        if bruto[:8]==b"\x89PNG\r\n\x1a\n": ext=".png"
+        elif bruto[:3]==b"\xff\xd8\xff": ext=".jpg"
+        elif bruto[:6] in (b"GIF87a",b"GIF89a"): ext=".gif"
+        elif bruto[:4]==b"RIFF" and bruto[8:12]==b"WEBP": ext=".webp"
+        else: raise ValueError("só imagens PNG, JPG, GIF ou WebP")
+        nome=f"print-{i}{ext}"; (pasta/nome).write_bytes(bruto); salvas.append(nome)
+    meta={"id":fid,"criado_em":agora_dt.isoformat(timespec="seconds"),"versao":VERSAO,
+          "nome":str(dados.get("nome") or "")[:80],"texto":texto,"prints":salvas}
+    (pasta/"feedback.json").write_text(json.dumps(meta,ensure_ascii=False,indent=2),encoding="utf-8")
+    (pasta/"feedback.txt").write_text(texto,encoding="utf-8")
+    titulo="Feedback Karaokê v"+VERSAO+": "+texto.splitlines()[0][:80]
+    corpo=texto+"\n\n---\nVersão: "+VERSAO+"\nNome: "+(meta["nome"] or "-")
+    if salvas: corpo+="\n\nPrints salvos localmente em data/feedback/"+fid+"/ ("+", ".join(salvas)+") — arraste os arquivos para esta issue antes de enviar."
+    url="https://github.com/igsv/Karaoke/issues/new?"+urllib.parse.urlencode({"title":titulo,"body":corpo})
+    return {"ok":True,"id":fid,"pasta":"data/feedback/"+fid,"prints":salvas,"issue_url":url}
+
+
 class Manipulador(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
@@ -2696,6 +2736,9 @@ class Manipulador(BaseHTTPRequestHandler):
         rota = urllib.parse.urlparse(self.path).path
         dados = self.corpo_json()
         try:
+            if rota == "/api/feedback":
+                try: return self.enviar(200, salvar_feedback(dados))
+                except ValueError as e: return self.enviar(400, {"erro": str(e)})
             if rota == "/api/conta/criar":
                 try:
                     conta, token_conta = criar_conta(dados.get("usuario"),

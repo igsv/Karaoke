@@ -214,7 +214,7 @@
   <p id="loading-sub">Abrindo o Karaokê da Galera 🎤</p>
 </div>
 <header>
-  <h1>🎤 Karaokê da Galera</h1><span class="fraco">v1.0.5</span>
+  <h1>🎤 Karaokê da Galera</h1><span class="fraco">v1.2.0</span>
   <div class="espaco"></div>
   <label class="fraco">Seu nome
     <input id="nome" placeholder="Ex.: Igor" maxlength="40" required>
@@ -223,6 +223,7 @@
     <input id="codigo" placeholder="ABC123" maxlength="6" style="text-transform:uppercase;width:110px">
   </label>
   <span class="fraco">nome + código são obrigatórios pra pedir música</span>
+  <button class="secundario" id="btn-feedback" title="Enviar feedback com prints">💬 Feedback</button>
   <a class="botao-link" href="#como-jogar" title="Guia completo do jogo, com imagens de exemplo">❓ Como jogar</a>
   <button class="secundario" id="btn-pasta-menu" style="display:none" title="Abrir a pasta de músicas no explorador de arquivos">📁 Pasta de músicas</button>
   <button class="secundario" id="btn-encerrar-menu" style="display:none" title="Encerrar a noite e fechar o jogo">🌙 Encerrar noite</button>
@@ -649,6 +650,24 @@
 <audio id="audio-inst" preload="auto"></audio>
 <audio id="audio-vocal" preload="auto"></audio>
 <audio id="audio-backing" preload="auto"></audio>
+
+<div id="modal-feedback" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:100;align-items:center;justify-content:center;padding:16px">
+ <div class="cartao" style="max-width:560px;width:100%;max-height:90vh;overflow:auto;text-align:left">
+  <h2>💬 Feedback</h2>
+  <p class="fraco">Conta o que aconteceu ou sua ideia. Ao enviar, salvamos aqui no computador do host (com os prints) e abrimos uma issue pré-preenchida no GitHub pra você confirmar o envio. Se tiver print, arraste os arquivos salvos pra issue.</p>
+  <textarea id="feedback-texto" maxlength="5000" rows="8" style="width:100%" placeholder="Seu feedback (até 5000 caracteres)"></textarea>
+  <p class="fraco"><span id="feedback-contador">0</span>/5000</p>
+  <label class="fraco">Prints (até 5 imagens, 5 MB cada)
+   <input id="feedback-prints" type="file" accept="image/png,image/jpeg,image/gif,image/webp" multiple>
+  </label>
+  <div id="feedback-preview" style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0"></div>
+  <p id="feedback-status" class="fraco"></p>
+  <div class="linha" style="gap:8px">
+   <button id="btn-feedback-enviar">Enviar feedback</button>
+   <button class="secundario" id="btn-feedback-fechar">Fechar</button>
+  </div>
+ </div>
+</div>
 <audio id="audio-menu" preload="none"></audio>
 
 <script>
@@ -2302,6 +2321,33 @@ $('btn-arte').onclick = async () => {
     }
   };
 };
+</script>
+
+<script>
+// Feedback 1.2.0
+(function(){
+ const modal=document.getElementById('modal-feedback'), txt=document.getElementById('feedback-texto'),
+ inp=document.getElementById('feedback-prints'), prev=document.getElementById('feedback-preview'),
+ status=document.getElementById('feedback-status');
+ document.getElementById('btn-feedback').onclick=()=>{modal.style.display='flex';txt.focus();};
+ document.getElementById('btn-feedback-fechar').onclick=()=>modal.style.display='none';
+ txt.oninput=()=>document.getElementById('feedback-contador').textContent=txt.value.length;
+ inp.onchange=()=>{prev.innerHTML='';[...inp.files].slice(0,5).forEach(f=>{const i=document.createElement('img');i.src=URL.createObjectURL(f);i.style.cssText='width:90px;height:90px;object-fit:cover;border-radius:8px';prev.appendChild(i);});};
+ const ler=f=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res({nome:f.name,dados:r.result});r.onerror=rej;r.readAsDataURL(f);});
+ document.getElementById('btn-feedback-enviar').onclick=async()=>{
+  const texto=txt.value.trim(); if(!texto){status.textContent='Escreve o feedback primeiro.';return;}
+  if(inp.files.length>5){status.textContent='No máximo 5 prints.';return;}
+  status.textContent='Salvando…';
+  try{
+   const imagens=await Promise.all([...inp.files].map(ler));
+   const nome=(document.getElementById('nome')||{}).value||'';
+   const r=await fetch('/api/feedback',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({texto,nome,imagens})});
+   const d=await r.json(); if(!r.ok) throw new Error(d.erro||'erro ao salvar');
+   status.innerHTML='Salvo em '+d.pasta+'. Abrindo o GitHub… se tiver print, arraste os arquivos de lá pra issue.';
+   window.open(d.issue_url,'_blank');
+  }catch(e){status.textContent=e.message;}
+ };
+})();
 </script>
 </body>
 </html>

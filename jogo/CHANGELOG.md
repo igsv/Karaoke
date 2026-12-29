@@ -3,9 +3,9 @@
 Registro de tudo que foi feito em cada versão, para podermos voltar
 (rollback) se algo quebrar. Versionamento `X.Y.Z` (correção do Igor,
 2026-12-24): **X** = versão definitiva do jogo (estamos na **1**),
-**Y** = patch oficial/build publicado (agora **1**), **Z** = número
+**Y** = patch oficial/build publicado (agora **2**), **Z** = número
 interno de trabalho (agora **0**, resetado ao publicar). Versão
-publicada: **1.1.0** (2026-12-29). Registros
+publicada: **1.2.0** (2026-12-29). Registros
 anteriores (1.1.0/1.2.0/1.3.0 etc.) são do esquema antigo, mantidos
 como histórico.
 
@@ -15,6 +15,20 @@ Como fazer rollback:
 - Versão local: usar o zip da versão anterior
   (`karaoke-local-X.Y.Z.zip`); os dados da noite ficam em `data/`
   (fila e histórico) e não são apagados ao trocar de versão.
+
+## 1.2.0 — publicado 2026-12-29 (botão Feedback)
+
+- Novo botão **💬 Feedback** no menu: texto até 5000 caracteres,
+  até 5 prints (PNG/JPG/GIF/WebP, 5 MB cada) com preview.
+- Ao enviar, o feedback é salvo no computador do host em
+  `data/feedback/<data-id>/` (`feedback.txt`, `feedback.json` e
+  prints) e abre uma issue pré-preenchida em
+  `github.com/igsv/Karaoke/issues/new` para a pessoa confirmar.
+  Limitação: imagem não anexa via URL e não embutimos token no
+  cliente, então os prints precisam ser arrastados manualmente
+  para a issue (a pasta local fica indicada no texto/status).
+- Rollback: Release v1.1.0 no GitHub / backup do launcher;
+  `data/` (incl. feedbacks) não é apagado.
 
 ## 1.1.0 — publicado 2026-12-29 (distribuição só pelo GitHub)
 
