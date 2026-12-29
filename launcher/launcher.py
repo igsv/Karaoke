@@ -80,7 +80,7 @@ def versao_tupla(v: str):
     for p in str(v).strip().lstrip("v").split("."):
         digitos = "".join(c for c in p if c.isdigit())
         partes.append(int(digitos) if digitos else 0)
-    return tuple(partes + [0] * (3 - len(partes)))
+    return tuple(partes + [0] * max(0, 4 - len(partes)))
 
 
 def data_publicacao(manifesto):
@@ -195,6 +195,7 @@ class Fonte:
         self.cfg = cfg
         self.raiz = raiz
         self.tipo = cfg.get("tipo", "local")
+        self.tag_publicada = None
 
     def _base_http(self) -> str:
         if self.tipo == "github":
@@ -202,15 +203,44 @@ class Fonte:
             return f"https://github.com/{repo}/releases/latest/download"
         return self.cfg["url"].rstrip("/")
 
+    def _get_json(self, url):
+        # Anti-cache: o redirect releases/latest/download do GitHub pode
+        # vir cacheado logo após publicar e servir o manifesto anterior.
+        sep = "&" if "?" in url else "?"
+        req = urllib.request.Request(
+            f"{url}{sep}t={int(time.time() * 1000)}",
+            headers={"Cache-Control": "no-cache", "Pragma": "no-cache",
+                     "Accept": "application/vnd.github+json",
+                     "User-Agent": "Karaoke-da-Galera-Launcher"})
+        with urllib.request.urlopen(req, timeout=30) as r:
+            return json.loads(r.read().decode("utf-8"))
+
+    def _tag_latest_github(self):
+        repo = self.cfg["repositorio"].strip("/")
+        dados = self._get_json(
+            f"https://api.github.com/repos/{repo}/releases/latest")
+        return dados.get("tag_name")
+
     def ler_manifesto(self) -> dict:
         if self.tipo == "local":
             pasta = Path(self.cfg["pasta"])
             if not pasta.is_absolute():
                 pasta = (self.raiz / pasta).resolve()
             return json.loads((pasta / "manifest.json").read_text(encoding="utf-8"))
-        url = self._base_http() + "/manifest.json"
-        with urllib.request.urlopen(url, timeout=30) as r:
-            return json.loads(r.read().decode("utf-8"))
+        if self.tipo == "github":
+            # Pela API pegamos a tag latest de verdade e baixamos o
+            # manifesto DAQUELA tag (sem depender do redirect cacheado).
+            try:
+                tag = self._tag_latest_github()
+            except Exception:
+                tag = None
+            if tag:
+                self.tag_publicada = tag
+                repo = self.cfg["repositorio"].strip("/")
+                return self._get_json(
+                    f"https://github.com/{repo}/releases/download/"
+                    f"{urllib.parse.quote(tag)}/manifest.json")
+        return self._get_json(self._base_http() + "/manifest.json")
 
     def baixar(self, item: dict, destino: Path):
         destino.parent.mkdir(parents=True, exist_ok=True)
@@ -225,7 +255,14 @@ class Fonte:
             # Assets de release do GitHub são arquivos soltos (sem pastas):
             # o nome do asset achata o caminho (static/index.html -> static__index.html).
             asset = item.get("asset") or item["caminho"].replace("/", "__")
-            url = f"{self._base_http()}/{urllib.parse.quote(asset)}"
+            tag = getattr(self, "tag_publicada", None)
+            if tag:
+                repo = self.cfg["repositorio"].strip("/")
+                base = (f"https://github.com/{repo}/releases/download/"
+                        f"{urllib.parse.quote(tag)}")
+            else:
+                base = self._base_http()
+            url = f"{base}/{urllib.parse.quote(asset)}"
         else:  # http
             url = f"{self._base_http()}/arquivos/{item['caminho']}"
         with urllib.request.urlopen(url, timeout=120) as r, open(destino, "wb") as f:
@@ -776,11 +813,15 @@ def interface_grafica(launcher: Launcher):
                   ("⚠ Há uma versão mais nova publicada." if tem else "")))
 
     def conferir():
+        btn_atualizar.config(state="disabled", text="Conferindo…")
+        rotulo_status.config(text="Conferindo se há atualização…")
         try:
             manifesto, tem = launcher.verificar()
         except Exception as e:  # sem internet, fonte fora do ar etc.
+            btn_atualizar.config(state="normal", text="Atualizar")
             rotulo_status.config(text=f"Não consegui conferir atualizações ({e}). "
-                                      "Você ainda pode jogar a versão instalada.")
+                                      "Clique em Atualizar para tentar de novo; "
+                                      "você ainda pode jogar a versão instalada.")
             mostrar_versoes("?")
             instalado = launcher.instalado()
             if instalado:
@@ -816,8 +857,34 @@ def interface_grafica(launcher: Launcher):
         janela.destroy()
 
     def atualizar():
-        btn_atualizar.config(state="disabled")
+        # Clique sempre reconfere na fonte (nunca reutiliza manifesto
+        # velho da abertura) e sempre dá feedback visível.
+        btn_atualizar.config(state="disabled", text="Conferindo…")
         btn_jogar.config(state="disabled")
+        rotulo_status.config(text="Conferindo se há atualização…")
+        janela.update_idletasks()
+        try:
+            manifesto, tem = launcher.verificar()
+        except Exception as e:
+            btn_atualizar.config(state="normal", text="Atualizar")
+            btn_jogar.config(state="normal")
+            rotulo_status.config(
+                text=f"Não consegui conferir atualizações ({e}). "
+                     "Confira a internet e clique em Atualizar de novo.")
+            return
+        estado["manifesto"] = manifesto
+        estado["tem_atualizacao"] = tem
+        mostrar_versoes(manifesto["versao"], manifesto)
+        mostrar_notas(manifesto)
+        if not tem:
+            btn_atualizar.config(state="disabled", text="Jogo atualizado")
+            btn_jogar.config(state="normal")
+            rotulo_status.config(
+                text=f"Você já está na versão mais nova "
+                     f"({manifesto['versao']}). Bora cantar!")
+            return
+        rotulo_status.config(
+            text=f"Atualizando para {manifesto['versao']}…")
 
         def progresso(feitos, total, nome):
             barra.config(maximum=max(total, 1), value=feitos)

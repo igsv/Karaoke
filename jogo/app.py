@@ -53,7 +53,7 @@ CONTAS_FILE = DATA / "contas.json"
 RECORDES_FILE = DATA / "recordes.json"
 PALCO_FILE = DATA / "palco.json"
 PORT_PADRAO = 8765
-VERSAO = "1.2.1.4"  # X.Y.Z do Igor: X = versão definitiva do jogo (1),
+VERSAO = "1.2.1.5"  # X.Y.Z do Igor: X = versão definitiva do jogo (1),
 # Y = patch oficial/build publicado (0 — tudo que publicar agora é 1.0),
 # Z = número interno de trabalho (0 após publicar). Versão publicada: 1.2.1.4 (2026-12-29, mute do mic + latência menor).
 

@@ -4,8 +4,8 @@
 1 ICON "karaoke.ico"
 
 VS_VERSION_INFO VERSIONINFO
- FILEVERSION 1,2,1,4
- PRODUCTVERSION 1,2,1,4
+ FILEVERSION 1,2,1,5
+ PRODUCTVERSION 1,2,1,5
  FILEFLAGSMASK 0x3fL
  FILEFLAGS 0x0L
  FILEOS 0x40004L
@@ -18,12 +18,12 @@ BEGIN
         BEGIN
             VALUE "CompanyName", "Igor Gabriel de Souza Vieira"
             VALUE "FileDescription", "Karaokê da Galera"
-            VALUE "FileVersion", "1.2.1.4"
+            VALUE "FileVersion", "1.2.1.5"
             VALUE "InternalName", "KaraokeDaGalera"
             VALUE "LegalCopyright", "© 2026 Igor Gabriel de Souza Vieira"
             VALUE "OriginalFilename", "Karaokê da Galera.exe"
             VALUE "ProductName", "Karaokê da Galera"
-            VALUE "ProductVersion", "1.2.1.4"
+            VALUE "ProductVersion", "1.2.1.5"
         END
     END
     BLOCK "VarFileInfo"

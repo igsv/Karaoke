@@ -5,7 +5,7 @@ Registro de tudo que foi feito em cada versão, para podermos voltar
 2026-12-24): **X** = versão definitiva do jogo (estamos na **1**),
 **Y** = patch oficial/build publicado (agora **2**), **Z** = número
 interno de trabalho (agora **1**). Versão
-publicada: **1.2.1.4** (2026-12-29). Registros
+publicada: **1.2.1.5** (2026-12-29). Registros
 anteriores (1.1.0/1.2.0/1.3.0 etc.) são do esquema antigo, mantidos
 como histórico.
 
@@ -15,6 +15,18 @@ Como fazer rollback:
 - Versão local: usar o zip da versão anterior
   (`karaoke-local-X.Y.Z.zip`); os dados da noite ficam em `data/`
   (fila e histórico) e não são apagados ao trocar de versão.
+
+## 1.2.1.5 — publicado 2026-12-29 (launcher enxerga atualização nova)
+
+- Checagem de atualização sem cache: manifesto buscado pela tag latest
+  da API do GitHub (fallback anti-cache), sem depender do redirect
+  `releases/latest/download`, que pode vir cacheado logo após publicar
+  e mostrar a versão anterior como publicada.
+- Botão Atualizar sempre reconfere na fonte ao clicar (nunca reutiliza
+  o manifesto da abertura) e sempre mostra feedback: conferindo,
+  atualizando, já atualizado ou erro com instrução de tentar de novo.
+- Comparação de versão com 4 números (1.2.1.5 > 1.2.1.4 > 1.2.1.3).
+- Rollback: voltar para a release v1.2.1.4.
 
 ## 1.2.1.4 — publicado 2026-12-29 (mute do mic + latência)
 
