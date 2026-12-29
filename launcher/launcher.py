@@ -594,8 +594,9 @@ class Launcher:
 # ---------------------------------------------------------------- interface
 def interface_grafica(launcher: Launcher):
     """Janelinha nos moldes do Clone Hero, mas bonita: tema escuro
-    azul-marinho, login de conta à esquerda e o quadrinho de patch
-    notes (novidades / alteradas / removidas) à direita."""
+    azul-marinho, tudo num quadradão só — botões em cima e o patch
+    notes (novidades / alteradas / removidas) embaixo. Sem conta por
+    enquanto (conta volta na fase online)."""
     import threading
     import tkinter as tk
     from tkinter import messagebox, ttk
@@ -605,8 +606,8 @@ def interface_grafica(launcher: Launcher):
     janela = tk.Tk()
     janela.title(NOME)
     janela.configure(bg=FUNDO)
-    janela.geometry("860x560")
-    janela.minsize(740, 500)
+    janela.geometry("860x620")
+    janela.minsize(760, 540)
     for icone in (launcher.raiz / "karaoke.ico",
                   launcher.raiz / "exe" / "karaoke.ico"):
         if icone.exists():
@@ -623,85 +624,60 @@ def interface_grafica(launcher: Launcher):
                         font=("Segoe UI", tamanho, "bold" if negrito else "normal"),
                         **kw)
 
-    def botao(pai, texto, comando, principal=False):
+    def botao(pai, texto, comando, principal=False, dourado=False):
+        # Atualizar é dourado com texto escuro: azul com texto apagado
+        # (estado disabled) ficava ilegível.
+        fundo = "#f2b705" if dourado else (DESTAQUE if principal else CARTAO)
+        frente = "#1a1400" if dourado else ("white" if principal else TEXTO)
         b = tk.Button(pai, text=texto, command=comando, relief="flat",
                       cursor="hand2", font=("Segoe UI", 12, "bold"),
-                      bg=DESTAQUE if principal else CARTAO,
-                      fg="white" if principal else TEXTO,
-                      activebackground="#4a84f5", activeforeground="white",
+                      bg=fundo, fg=frente,
+                      activebackground="#ffd23f" if dourado else "#4a84f5",
+                      activeforeground="#1a1400" if dourado else "white",
+                      disabledforeground="#5c4a00" if dourado else "#c7d4f5",
                       borderwidth=0, highlightthickness=0,
                       padx=18, pady=10)
-        fundo = b["bg"]
-        b.bind("<Enter>", lambda _e: b.config(bg="#4a84f5", fg="white"))
-        b.bind("<Leave>", lambda _e: b.config(
-            bg=fundo, fg="white" if principal else TEXTO))
+        b.bind("<Enter>", lambda _e: b.config(
+            bg="#ffd23f" if dourado else "#4a84f5",
+            fg="#1a1400" if dourado else "white"))
+        b.bind("<Leave>", lambda _e: b.config(bg=fundo, fg=frente))
         return b
 
-    def campo(pai, dica, senha=False):
-        e = tk.Entry(pai, bg=CAMPO, fg=TEXTO, insertbackground=TEXTO,
-                     relief="flat", font=("Segoe UI", 12),
-                     highlightthickness=1, highlightbackground=BORDA,
-                     highlightcolor=DESTAQUE, show="•" if senha else "")
-        e.insert(0, dica)
-        e.bind("<FocusIn>", lambda _e: e.get() == dica and e.delete(0, "end"))
-        e.bind("<FocusOut>", lambda _e: not e.get() and e.insert(0, dica))
-        return e
 
-    corpo = tk.Frame(janela, bg=FUNDO)
+    # ---- quadradão único: título, botões em cima, patch embaixo
+    corpo = tk.Frame(janela, bg=CARTAO, padx=22, pady=18)
     corpo.pack(fill="both", expand=True, padx=20, pady=(18, 6))
-    esquerda = tk.Frame(corpo, bg=FUNDO, width=330)
-    esquerda.pack(side="left", fill="y", padx=(0, 18))
-    esquerda.pack_propagate(False)
 
-    rotulo(esquerda, NOME, 24, negrito=True).pack(anchor="w")
-    rotulo(esquerda, "Cante com a galera, sem depender de vídeo genérico.",
+    rotulo(corpo, NOME, 24, negrito=True).pack(anchor="w")
+    rotulo(corpo, "Cante com a galera, sem depender de vídeo genérico.",
            10, SUAVE).pack(anchor="w", pady=(2, 0))
-    rotulo_versoes = rotulo(esquerda, "", 11, SUAVE)
+    rotulo_versoes = rotulo(corpo, "", 11, SUAVE)
     rotulo_versoes.pack(anchor="w", pady=(2, 2))
-    rotulo_atraso = rotulo(esquerda, "", 11, "#ff5a5a", negrito=True,
-                           wraplength=320, justify="left")
+    rotulo_atraso = rotulo(corpo, "", 11, "#ff5a5a", negrito=True,
+                           wraplength=760, justify="left")
     rotulo_atraso.pack(anchor="w", pady=(0, 12))
 
-    # ---- conta
-    caixa_conta = tk.Frame(esquerda, bg=CARTAO, padx=14, pady=12)
-    caixa_conta.pack(fill="x")
-    rotulo(caixa_conta, "👤 Minha conta", 13, negrito=True).pack(anchor="w")
-    area_login = tk.Frame(caixa_conta, bg=CARTAO)
-    area_login.pack(fill="x", pady=(8, 0))
-    entrada_usuario = campo(area_login, "Usuário")
-    entrada_usuario.pack(fill="x", pady=3, ipady=5)
-    entrada_senha = campo(area_login, "Senha", senha=True)
-    entrada_senha.pack(fill="x", pady=3, ipady=5)
-    linha_conta = tk.Frame(area_login, bg=CARTAO)
-    linha_conta.pack(fill="x", pady=(6, 0))
-    area_logado = tk.Frame(caixa_conta, bg=CARTAO)
-    rotulo_logado = rotulo(area_logado, "", 12)
-    rotulo_logado.pack(anchor="w", pady=(8, 6))
-    rotulo(caixa_conta, "Usuário único; favoritas guardadas na conta.\n"
-                        "Sem recuperação de senha por enquanto.",
-           9, SUAVE, justify="left").pack(anchor="w", pady=(8, 0))
-
-    rotulo_status = rotulo(esquerda, "", 11, wraplength=320, justify="left")
-    rotulo_status.pack(anchor="w", pady=(14, 6))
-    barra = ttk.Progressbar(esquerda, length=320, mode="determinate")
-    barra.pack(anchor="w")
-    linha_acoes = tk.Frame(esquerda, bg=FUNDO)
-    linha_acoes.pack(anchor="w", pady=14)
+    linha_acoes = tk.Frame(corpo, bg=CARTAO)
+    linha_acoes.pack(fill="x", pady=(0, 12))
     btn_atualizar = botao(linha_acoes, "Atualizar", lambda: atualizar(),
-                          principal=True)
+                          dourado=True)
     btn_atualizar.config(state="disabled")
-    btn_atualizar.pack(side="left", padx=(0, 8))
-    btn_jogar = botao(linha_acoes, "▶ Jogar", lambda: jogar())
-    btn_jogar.pack(side="left", padx=(0, 8))
+    btn_atualizar.pack(side="left", fill="x", expand=True, padx=(0, 8))
+    btn_jogar = botao(linha_acoes, "▶ Jogar", lambda: jogar(),
+                      principal=True)
+    btn_jogar.pack(side="left", fill="x", expand=True, padx=(0, 8))
     botao(linha_acoes, "❓ Como jogar",
           lambda: threading.Thread(target=launcher.abrir_como_jogar,
-                                   daemon=True).start()).pack(side="left")
+                                   daemon=True).start()).pack(
+        side="left", fill="x", expand=True)
 
-    # ---- quadrinho de patch notes
-    direita = tk.Frame(corpo, bg=CARTAO, padx=16, pady=14)
-    direita.pack(side="left", fill="both", expand=True)
-    rotulo(direita, "📋 Patch notes", 14, negrito=True).pack(anchor="w")
-    texto_notas = tk.Text(direita, bg=CARTAO, fg=TEXTO, relief="flat",
+    rotulo_status = rotulo(corpo, "", 11, wraplength=760, justify="left")
+    rotulo_status.pack(anchor="w", pady=(0, 6))
+    barra = ttk.Progressbar(corpo, mode="determinate")
+    barra.pack(fill="x", pady=(0, 14))
+
+    rotulo(corpo, "📋 Patch notes", 14, negrito=True).pack(anchor="w")
+    texto_notas = tk.Text(corpo, bg=CARTAO, fg=TEXTO, relief="flat",
                           font=("Segoe UI", 11), wrap="word",
                           highlightthickness=0, cursor="arrow")
     texto_notas.pack(fill="both", expand=True, pady=(8, 0))
@@ -744,44 +720,6 @@ def interface_grafica(launcher: Launcher):
             text=(f"⚠ Você está atrasado há {atraso} na atualização."
                   if atraso else
                   ("⚠ Há uma versão mais nova publicada." if tem else "")))
-
-    def mostrar_conta():
-        salva = launcher.conta_salva()
-        if salva:
-            area_login.pack_forget()
-            area_logado.pack(fill="x")
-            rotulo_logado.config(text=f"Logado como {salva['usuario']} ⭐")
-        else:
-            area_logado.pack_forget()
-            area_login.pack(fill="x", pady=(8, 0))
-
-    def conta_acao(criar):
-        usuario = entrada_usuario.get().strip()
-        senha = entrada_senha.get()
-        if usuario in ("", "Usuário") or senha in ("", "Senha"):
-            messagebox.showinfo(NOME, "Preencha usuário e senha.")
-            return
-        rotulo_status.config(text="Conectando na sua conta…")
-
-        def trabalho():
-            try:
-                salva = (launcher.criar_conta if criar
-                         else launcher.entrar_conta)(usuario, senha)
-                janela.after(0, lambda: (mostrar_conta(), rotulo_status.config(
-                    text=f"Bem-vindo, {salva['usuario']}! Suas favoritas "
-                         "estão guardadas na conta ⭐")))
-            except Exception as e:
-                janela.after(0, lambda: rotulo_status.config(text=str(e)))
-
-        threading.Thread(target=trabalho, daemon=True).start()
-
-    btn_entrar = botao(linha_conta, "Entrar", lambda: conta_acao(False),
-                       principal=True)
-    btn_entrar.pack(side="left", padx=(0, 8))
-    botao(linha_conta, "Criar conta", lambda: conta_acao(True)).pack(side="left")
-    botao(area_logado, "Sair da conta",
-          lambda: (launcher.sair_conta(), mostrar_conta())).pack(anchor="w")
-    entrada_senha.bind("<Return>", lambda _e: conta_acao(False))
 
     def conferir():
         try:
@@ -906,7 +844,6 @@ def interface_grafica(launcher: Launcher):
     janela.protocol("WM_DELETE_WINDOW", ao_fechar)
 
     mostrar_versoes()
-    mostrar_conta()
     janela.after(300, conferir)
     janela.mainloop()
 

@@ -31,6 +31,11 @@ Como fazer rollback:
   `launcher.py` na própria pasta **e na pasta mãe** — abrir o `.exe`
   de dentro de `jogo/` (onde a atualização pelo launcher antigo o
   coloca) não dá mais "Faltou o Python embutido", sem baixar nada.
+- Launcher refeito num quadradão só: botões (Atualizar/Jogar/Como
+  jogar) em cima, patch notes embaixo, sem cortar o Como jogar.
+  Parte de conta (Minha conta/Entrar/Criar conta) removida do
+  launcher por enquanto — conta volta na fase online. Botão
+  Atualizar dourado com texto escuro legível (azul apagado não).
 - Rollback: Release v1.2.1 no GitHub / backup do launcher.
 
 ## 1.2.1 — publicado 2026-12-29 (.exe sem console/cmd)
