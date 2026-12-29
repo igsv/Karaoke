@@ -5,7 +5,7 @@ Registro de tudo que foi feito em cada versão, para podermos voltar
 2026-12-24): **X** = versão definitiva do jogo (estamos na **1**),
 **Y** = patch oficial/build publicado (agora **2**), **Z** = número
 interno de trabalho (agora **1**). Versão
-publicada: **1.2.1.3** (2026-12-29). Registros
+publicada: **1.2.1.4** (2026-12-29). Registros
 anteriores (1.1.0/1.2.0/1.3.0 etc.) são do esquema antigo, mantidos
 como histórico.
 
@@ -15,6 +15,28 @@ Como fazer rollback:
 - Versão local: usar o zip da versão anterior
   (`karaoke-local-X.Y.Z.zip`); os dados da noite ficam em `data/`
   (fila e histórico) e não são apagados ao trocar de versão.
+
+## 1.2.1.4 — publicado 2026-12-29 (mute do mic + latência)
+
+- **Mudo rápido de verdade**: ganho master depois do seco e do
+  reverb zerado na hora (`setValueAtTime`), faixa do microfone
+  desligada na origem, botão vermelho com "Tirar do mudo" e
+  `aria-pressed`; desmutar restaura o volume do slider.
+- **Latência menor**: `latencyHint: 0` desde a abertura (antes só
+  na autorregulação), contexto e captura em 48 kHz mono, processa-
+  mentos (eco/ruído/ganho automático) desligados com `exact: false`,
+  reverb/convolver fora do caminho quando desligado (antes ficava
+  conectado com wet em 0), analisador menor (256) e VU sem alocar
+  buffer a cada frame. Sem promessa de zero delay: o restante é
+  hardware/driver (USB/ASIO); a estimativa continua na tela.
+- **Sessão sem conta**: host local cria sessão sem login (nome
+  simples opcional); conta fica só pra fase online, cartão de conta
+  escondido, backend de contas guardado.
+- **Versão fonte única**: header/footer do jogo leem `VERSAO`
+  do `app.py` via `/api/info` (estava v1.2.0/v1.0.5 hardcoded);
+  exe/changelog/manifest sincronizados, `testar_versao.py` falha
+  se divergir.
+- Rollback: Release v1.2.1.3; `data/` intacto.
 
 ## 1.2.1.3 — publicado 2026-12-29 (aviso ao fechar)
 

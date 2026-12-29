@@ -214,7 +214,7 @@
   <p id="loading-sub">Abrindo o Karaokê da Galera 🎤</p>
 </div>
 <header>
-  <h1>🎤 Karaokê da Galera</h1><span class="fraco">v1.2.0</span>
+  <h1>🎤 Karaokê da Galera</h1><span class="fraco" id="versao-jogo"></span>
   <div class="espaco"></div>
   <label class="fraco">Seu nome
     <input id="nome" placeholder="Ex.: Igor" maxlength="40" required>
@@ -283,7 +283,7 @@
       <p class="aviso">Moderador pode remover música de qualquer pessoa. Usuário comum só remove as próprias. A troca vale na hora e fica salva no aparelho da pessoa.</p>
     </div>
 
-    <div class="cartao" id="cartao-conta">
+    <div class="cartao" id="cartao-conta" style="display:none"><!-- conta só na fase online -->
       <h2>👤 Minha conta</h2>
       <div id="conta-deslogado">
         <div class="abas-conta" role="tablist">
@@ -450,7 +450,7 @@
       <svg viewBox="0 0 440 240" role="img" aria-label="Exemplo da janela do launcher com o quadrinho de patch notes">
         <rect class="m-fundo" width="440" height="240" rx="12"/>
         <text class="m-texto" x="20" y="36" font-size="19" font-weight="800">🎤 Karaokê da Galera</text>
-        <text class="m-fraco" x="20" y="58" font-size="12">Instalado: v1.0.4 · Publicado: v1.0.5</text>
+        <text class="m-fraco" x="20" y="58" font-size="12">Instalado: — · Publicado: —</text>
         <rect class="m-caixa" x="20" y="74" width="180" height="86" rx="10"/>
         <text class="m-texto" x="34" y="98" font-size="14" font-weight="700">👤 Minha conta</text>
         <rect class="m-fundo" x="34" y="108" width="152" height="22" rx="6"/>
@@ -641,7 +641,7 @@
     <p class="fraco">Resumo da noite: host loga, cria a sessão e mostra o código/QR → galera entra pelo celular e pede música → fila anda, palco canta até o final (pular não conta nos recordes!) → host encerra a noite e decide se salva as músicas. Boa cantoria! 🎤</p>
   </details>
 </section>
-<footer style="text-align:center;padding:10px;font-size:11px;color:var(--fraco)">Karaokê da Galera v1.0.5 · © 2026 Igor Gabriel de Souza Vieira</footer>
+<footer style="text-align:center;padding:10px;font-size:11px;color:var(--fraco)">Karaokê da Galera <span id="versao-rodape"></span> · © 2026 Igor Gabriel de Souza Vieira</footer>
 
 <dialog id="dialogo"><div id="dialogo-conteudo"></div>
   <p style="text-align:right"><button class="secundario" onclick="document.getElementById('dialogo').close()">Fechar</button></p>
@@ -1151,7 +1151,12 @@ if(contaToken){
 }
 const dur = s => s ? Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0') : '';
 
-fetch('/api/info').then(r=>r.json()).then(d=>{ $('endereco').textContent = d.url; }).catch(()=>{});
+fetch('/api/info').then(r=>r.json()).then(d=>{
+  $('endereco').textContent = d.url;
+  // fonte única de versão: VERSAO do app.py via /api/info
+  if(d.versao){ $('versao-jogo').textContent = 'v' + d.versao;
+    $('versao-rodape').textContent = 'v' + d.versao; }
+}).catch(()=>{});
 let fecharEstado = null;
 async function atualizarSessao(){
   try{
@@ -1190,17 +1195,13 @@ async function atualizarSessao(){
       }
     }else{
       $('sessao-nome').style.display = 'none';
-      $('sessao-estado').textContent = 'Nenhuma sessão ainda. O host loga com a conta dele e clica em "Criar nova sessão" aqui no PC.';
+      $('sessao-estado').textContent = 'Nenhuma sessão ainda. O host clica em "Criar nova sessão" aqui no PC — sem login.';
       $('sessao-codigo').style.display = 'none'; $('sessao-qr').style.display = 'none';
     }
   }catch{}finally{ aberturaPronta('sessao'); }
 }
 $('btn-criar-sessao').onclick = async () => {
-  if(!contaAtual){
-    alert('O host precisa logar com a conta dele para criar a sessão 👤');
-    $('cartao-conta').scrollIntoView({behavior:'smooth', block:'center'});
-    return;
-  }
+  // sem login: conta é só da fase online; host local cria direto
   const entrada = document.querySelector('input[name="nova-entrada"]:checked').value;
   const modo = document.querySelector('input[name="novo-modo"]:checked').value;
   const gb = $('nova-sessao-gb').value.trim();
@@ -1208,6 +1209,7 @@ $('btn-criar-sessao').onclick = async () => {
     const d = await post('/api/sessao/criar', {
       conta_token: contaToken,
       nome: $('nova-sessao-nome').value.trim(),
+      host_nome: ($('nome') ? $('nome').value.trim() : ''),
       entrada, modo_arquivos: modo,
       limite_pessoas: $('nova-sessao-limite').value,
       limite_gb: gb === '' ? null : Number(gb),
@@ -1989,8 +1991,9 @@ setInterval(() => {
 // hardware/driver (interface com ASIO no Windows reduz muito;
 // microfone USB comum pode ter alguns ms).
 let micCtx = null, micStream = null, micGain = null, micAnalyser = null;
-let micWet = null, micLigado = false, micMudo = false, micDeviceId = null;
-let micHint = 'interactive', micAjustesFeitos = new Set();
+let micWet = null, micMaster = null, micFonte = null, micConvolver = null;
+let micLigado = false, micMudo = false, micDeviceId = null;
+let micHint = 0, micAjustesFeitos = new Set();
 let micUltimoAjuste = 0;
 const MIC_VIRTUAL = /virtual|loopback|stereo mix|mixagem|cable|voicemeeter|obs|vb-audio|blackhole|soundflower/i;
 
@@ -2045,9 +2048,12 @@ function micMostrarLatencia(){
       'Windows, feche programas de áudio e tente outro dispositivo.' : '');
 }
 
+let micVuDados = null;
 function micVU(){
   if(!micLigado || !micAnalyser) return;
-  const dados = new Uint8Array(micAnalyser.fftSize);
+  if(!micVuDados || micVuDados.length !== micAnalyser.fftSize)
+    micVuDados = new Uint8Array(micAnalyser.fftSize);
+  const dados = micVuDados;
   micAnalyser.getByteTimeDomainData(dados);
   let soma = 0;
   for(let i = 0; i < dados.length; i++){
@@ -2071,6 +2077,41 @@ function micImpulsoReverb(ctx){
   return buffer;
 }
 
+function micAplicarReverb(){
+  // Reverb fora do caminho quando desligado: convolver conectado
+  // (mesmo com wet em 0) só adiciona processamento/atraso.
+  if(!micCtx || !micGain || !micMaster) return;
+  const ligado = $('mic-reverb').checked;
+  if(ligado && !micConvolver){
+    micConvolver = micCtx.createConvolver();
+    micConvolver.buffer = micImpulsoReverb(micCtx);
+    micWet = micCtx.createGain();
+    micWet.gain.value = 0.22;
+    micGain.connect(micConvolver);
+    micConvolver.connect(micWet);
+    micWet.connect(micMaster);
+  }else if(!ligado && micConvolver){
+    try{ micGain.disconnect(micConvolver); }catch(e){}
+    try{ micConvolver.disconnect(); }catch(e){}
+    try{ micWet.disconnect(); }catch(e){}
+    micConvolver = micWet = null;
+  }
+}
+function micAplicarMudo(){
+  const btn = $('btn-mic-mudo');
+  btn.textContent = micMudo ? '🔊 Tirar do mudo' : '🔇 Mudo rápido';
+  btn.setAttribute('aria-pressed', micMudo ? 'true' : 'false');
+  btn.style.background = micMudo ? '#b3261e' : '';
+  btn.style.color = micMudo ? '#fff' : '';
+  if(micMaster && micCtx){
+    const t = micCtx.currentTime;
+    micMaster.gain.cancelScheduledValues(t);
+    micMaster.gain.setValueAtTime(micMudo ? 0 : 1, t);
+  }
+  // cinto e suspensório: desliga a faixa na origem também
+  if(micStream) micStream.getAudioTracks().forEach(
+    faixa => { faixa.enabled = !micMudo; });
+}
 async function micLigar(deviceId){
   if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
     micStatus('⚠ Este navegador não expõe microfone (getUserMedia).');
@@ -2078,8 +2119,12 @@ async function micLigar(deviceId){
   }
   micDesligar(false);
   try{
-    const audio = {echoCancellation: false, noiseSuppression: false,
-                   autoGainControl: false, latency: 0};
+    const audio = {echoCancellation: {exact: false},
+                   noiseSuppression: {exact: false},
+                   autoGainControl: {exact: false},
+                   channelCount: {ideal: 1},
+                   sampleRate: {ideal: 48000},
+                   latency: {ideal: 0}};
     if(deviceId) audio.deviceId = {exact: deviceId};
     micStream = await navigator.mediaDevices.getUserMedia({audio});
   }catch(e){
@@ -2105,22 +2150,23 @@ async function micLigar(deviceId){
     }
   }
   micCtx = new (window.AudioContext || window.webkitAudioContext)(
-    {latencyHint: micHint});
-  const fonte = micCtx.createMediaStreamSource(micStream);
+    {latencyHint: micHint, sampleRate: 48000});
+  if(micCtx.state === 'suspended') micCtx.resume().catch(()=>{});
+  micFonte = micCtx.createMediaStreamSource(micStream);
   micAnalyser = micCtx.createAnalyser();
-  micAnalyser.fftSize = 512;
+  micAnalyser.fftSize = 256;
+  micAnalyser.smoothingTimeConstant = 0;
   micGain = micCtx.createGain();
-  micGain.gain.value = micMudo ? 0 : $('vol-mic').value / 100;
-  const convolver = micCtx.createConvolver();
-  convolver.buffer = micImpulsoReverb(micCtx);
-  micWet = micCtx.createGain();
-  micWet.gain.value = $('mic-reverb').checked ? 0.22 : 0;
-  fonte.connect(micAnalyser);
-  fonte.connect(micGain);
-  micGain.connect(micCtx.destination);
-  micGain.connect(convolver);
-  convolver.connect(micWet);
-  micWet.connect(micCtx.destination);
+  micGain.gain.value = $('vol-mic').value / 100;
+  // master é o mute de verdade: fica DEPOIS do seco e do reverb,
+  // então zerar aqui silencia tudo que sai na caixa, na hora.
+  micMaster = micCtx.createGain();
+  micMaster.gain.value = micMudo ? 0 : 1;
+  micFonte.connect(micAnalyser);
+  micFonte.connect(micGain);
+  micGain.connect(micMaster);
+  micMaster.connect(micCtx.destination);
+  micAplicarReverb();
   micLigado = true;
   micDeviceId = atualId || deviceId || null;
   await micAtualizarSelect(micDeviceId);
@@ -2130,6 +2176,7 @@ async function micLigar(deviceId){
     ' — fale/cante e veja o medidor de sinal mexer.');
   $('btn-mic').textContent = '🎤 Desligar microfone';
   $('btn-mic-mudo').style.display = '';
+  micAplicarMudo();
   micMostrarLatencia();
   micVU();
 }
@@ -2139,6 +2186,7 @@ function micDesligar(atualizarUi = true){
   if(micStream) micStream.getTracks().forEach(t => t.stop());
   if(micCtx) micCtx.close().catch(()=>{});
   micStream = micCtx = micGain = micAnalyser = micWet = null;
+  micMaster = micFonte = micConvolver = null;
   $('mic-vu-nivel').style.width = '0%';
   if(atualizarUi){
     $('btn-mic').textContent = '🎤 Ligar microfone';
@@ -2151,15 +2199,12 @@ function micDesligar(atualizarUi = true){
 $('btn-mic').onclick = () => micLigado ? micDesligar() : micLigar();
 $('btn-mic-mudo').onclick = () => {
   micMudo = !micMudo;
-  if(micGain) micGain.gain.value = micMudo ? 0 : $('vol-mic').value / 100;
-  $('btn-mic-mudo').textContent = micMudo ? '🔊 Tirar do mudo' : '🔇 Mudo rápido';
+  micAplicarMudo();
 };
 $('vol-mic').addEventListener('input', () => {
-  if(micGain && !micMudo) micGain.gain.value = $('vol-mic').value / 100;
+  if(micGain) micGain.gain.value = $('vol-mic').value / 100;
 });
-$('mic-reverb').addEventListener('change', () => {
-  if(micWet) micWet.gain.value = $('mic-reverb').checked ? 0.22 : 0;
-});
+$('mic-reverb').addEventListener('change', micAplicarReverb);
 $('mic-dispositivo').addEventListener('change', e => {
   if(micLigado) micLigar(e.target.value);
 });

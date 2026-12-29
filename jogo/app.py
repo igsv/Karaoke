@@ -53,9 +53,9 @@ CONTAS_FILE = DATA / "contas.json"
 RECORDES_FILE = DATA / "recordes.json"
 PALCO_FILE = DATA / "palco.json"
 PORT_PADRAO = 8765
-VERSAO = "1.2.1.3"  # X.Y.Z do Igor: X = versão definitiva do jogo (1),
+VERSAO = "1.2.1.4"  # X.Y.Z do Igor: X = versão definitiva do jogo (1),
 # Y = patch oficial/build publicado (0 — tudo que publicar agora é 1.0),
-# Z = número interno de trabalho (0 após publicar). Versão publicada: 1.2.1.3 (2026-12-29, aviso Encerrando servidor... ao fechar).
+# Z = número interno de trabalho (0 após publicar). Versão publicada: 1.2.1.4 (2026-12-29, mute do mic + latência menor).
 
 # pacote portable: ffmpeg embutido (pasta ffmpeg/) entra no PATH sozinho
 _ffmpeg_local = ROOT / "ffmpeg"
@@ -3499,23 +3499,26 @@ class Manipulador(BaseHTTPRequestHandler):
             if rota == "/api/sessao/criar":
                 if not eh_host(self.client_address[0]):
                     return self.enviar(403, {"erro": "só quem está no PC (host) pode criar uma nova sessão — por enquanto é só local, nada de host online"})
+                # Conta NÃO é obrigatória (Igor, 2026-12-29): conta é
+                # só da fase online. Host local cria sessão sem login,
+                # com nome simples opcional; se vier logado, vincula.
                 conta = conta_por_token(dados.get("conta_token"))
-                if not conta:
-                    return self.enviar(401, {"erro": "o host precisa logar com a conta dele para criar a sessão"})
                 entrada = str(dados.get("entrada") or "ambos").strip().lower()
                 if entrada not in ENTRADAS_SESSAO:
                     return self.enviar(400, {"erro": "entrada inválida: use 'codigo', 'qr' ou 'ambos'"})
                 modo = str(dados.get("modo_arquivos") or "fixo").strip().lower()
                 if modo not in MODOS_ARQUIVOS:
                     return self.enviar(400, {"erro": "modo de arquivos inválido: use 'temporario' ou 'fixo'"})
+                host_nome = str(dados.get("host_nome") or "").strip()[:40] \
+                    or (conta.get("usuario") if conta else "Host")
                 nome = str(dados.get("nome") or "").strip()[:80] \
-                    or f"Noite de {conta['usuario']}"
+                    or f"Noite de {host_nome}"
                 _sessao = {
                     "codigo": gerar_codigo_sessao(),
                     "criada_em": agora(),
                     "nome": nome,
-                    "dono_conta_id": conta.get("id"),
-                    "dono_usuario": conta.get("usuario"),
+                    "dono_conta_id": conta.get("id") if conta else None,
+                    "dono_usuario": host_nome,
                     "entrada": entrada,
                     "limite_pessoas": normalizar_limite_pessoas(dados.get("limite_pessoas")),
                     "modo_arquivos": modo,
@@ -3524,7 +3527,8 @@ class Manipulador(BaseHTTPRequestHandler):
                         dados.get("permitir_importacao_setlist")),
                 }
                 salvar_sessao()
-                recorde_sessao_criada(conta)
+                if conta:
+                    recorde_sessao_criada(conta)
                 return self.enviar(200, {"ok": True, **sessao_publica(True)})
 
             if rota == "/api/historico/tocada":
