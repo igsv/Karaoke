@@ -41,6 +41,7 @@ import argparse
 import json
 import re
 import shutil
+import zipfile
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -84,6 +85,13 @@ def publicar(origem: Path, destino: Path, versao: str, notas: str,
              interna: bool, com_binarios: bool, github: bool,
              patch_notes: dict = None):
     rels = coletar(origem, com_binarios)
+    # vendor_app/ (janela do app, ~90 arquivos) vai como UM zip asset:
+    # subir 90 arquivos achatados numa release do GitHub é inviável.
+    # O jogo/launcher extrai vendor_app.zip na atualização/instalação.
+    tem_vendor = (origem / "vendor_app").is_dir()
+    if tem_vendor:
+        rels = [r for r in rels if r.parts[0] != "vendor_app"
+                and r.as_posix() != "vendor_app.zip"]
     if not rels:
         raise SystemExit("nenhum arquivo para publicar — confira --origem")
 
@@ -103,6 +111,27 @@ def publicar(origem: Path, destino: Path, versao: str, notas: str,
             "sha256": sha256_arquivo(destino_arquivo),
             "asset": rel.as_posix().replace("/", "__"),
         })
+
+    if tem_vendor:
+        destino_zip = pasta_arquivos / "vendor_app.zip"
+        destino_zip.parent.mkdir(parents=True, exist_ok=True)
+        with zipfile.ZipFile(destino_zip, "w", zipfile.ZIP_DEFLATED) as z:
+            for caminho in sorted((origem / "vendor_app").rglob("*")):
+                if caminho.is_file() and "__pycache__" not in caminho.parts \
+                        and caminho.name != ".extraido.json":
+                    info = zipfile.ZipInfo(
+                        caminho.relative_to(origem / "vendor_app").as_posix(),
+                        date_time=(2026, 1, 1, 0, 0, 0))
+                    info.compress_type = zipfile.ZIP_DEFLATED
+                    z.writestr(info, caminho.read_bytes())
+        itens.append({
+            "caminho": "vendor_app.zip",
+            "tamanho": destino_zip.stat().st_size,
+            "sha256": sha256_arquivo(destino_zip),
+            "asset": "vendor_app.zip",
+            "extrair_para": "vendor_app",
+        })
+        itens.sort(key=lambda i: i["caminho"])
 
     manifesto = {
         "nome": "Karaokê da Galera",

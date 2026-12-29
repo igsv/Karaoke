@@ -30,6 +30,7 @@ import urllib.parse
 import urllib.request
 import uuid
 import webbrowser
+import zipfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -151,6 +152,59 @@ def instalar_exe_na_pasta_mae(raiz=None, forcar=False):
         pass  # migração nunca pode impedir a noite de karaokê
     return resultado
 
+
+
+def garantir_vendor_app(raiz=None):
+    """Extrai vendor_app.zip (janela do app) se faltar ou estiver velho.
+
+    A release traz vendor_app como UM zip (asset único no GitHub, em vez
+    de ~90 arquivos achatados). O launcher antigo (1.2.0) só copia o zip
+    para jogo/; quem extrai na primeira abertura é o próprio jogo.
+    Marcador com o sha256 do zip evita reextrair toda vez. Nunca levanta:
+    se falhar, a janela cai no fallback (modo app/navegador).
+    """
+    raiz = Path(raiz or ROOT)
+    pacote = raiz / "vendor_app.zip"
+    destino = raiz / "vendor_app"
+    if not pacote.exists():
+        return {"extraido": False, "motivo": "sem vendor_app.zip"}
+    try:
+        hash_zip = _sha256(pacote)
+        marcador = destino / ".extraido.json"
+        if marcador.exists() and (destino / "webview" / "__init__.py").exists():
+            try:
+                if json.loads(marcador.read_text(encoding="utf-8")).get("sha256") == hash_zip:
+                    return {"extraido": False, "motivo": "já extraído"}
+            except Exception:
+                pass
+        temporario = raiz / "vendor_app.novo"
+        shutil.rmtree(temporario, ignore_errors=True)
+        temporario.mkdir(parents=True)
+        with zipfile.ZipFile(pacote) as z:
+            for info in z.infolist():
+                nome = info.filename.replace("\\", "/")
+                partes = Path(nome).parts
+                if nome.startswith("/") or ".." in partes or not partes:
+                    raise ValueError(f"caminho perigoso no zip: {nome!r}")
+                alvo = temporario / nome
+                if info.is_dir():
+                    alvo.mkdir(parents=True, exist_ok=True)
+                else:
+                    alvo.parent.mkdir(parents=True, exist_ok=True)
+                    with z.open(info) as origem, open(alvo, "wb") as saida:
+                        shutil.copyfileobj(origem, saida)
+        shutil.rmtree(destino, ignore_errors=True)
+        temporario.replace(destino)
+        (destino / ".extraido.json").write_text(
+            json.dumps({"sha256": hash_zip, "versao": VERSAO},
+                       ensure_ascii=False), encoding="utf-8")
+        return {"extraido": True, "sha256": hash_zip}
+    except Exception as e:
+        shutil.rmtree(raiz / "vendor_app.novo", ignore_errors=True)
+        return {"extraido": False, "motivo": repr(e)}
+
+
+garantir_vendor_app()
 
 threading.Thread(target=instalar_exe_na_pasta_mae, daemon=True).start()
 

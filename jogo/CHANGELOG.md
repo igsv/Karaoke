@@ -46,6 +46,11 @@ Como fazer rollback:
 - Build reproduzível sem PyInstaller/Windows: `construir_exe.py`
   (clang + lld-link + llvm-rc/dlltool, stub em `exe/launcher_stub.c`,
   ícone multi-tamanho em `exe/karaoke.ico`).
+- `vendor_app/` (janela do app) viaja na release como **um único
+  `vendor_app.zip`** (asset só, em vez de ~90 arquivos achatados);
+  o jogo extrai na primeira abertura e o launcher novo extrai na
+  atualização. Quem já tem o launcher recebe tudo pela atualização,
+  sem baixar o pacote de novo; `data/` não é tocado.
 - Rollback: Release v1.2.0 no GitHub / backup do launcher;
   `data/` não é apagado. Voltar o `.exe` é só apagar o arquivo novo.
 

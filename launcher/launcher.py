@@ -52,6 +52,7 @@ import time
 import urllib.error
 import urllib.request
 import webbrowser
+import zipfile
 from datetime import date, datetime
 from pathlib import Path
 
@@ -324,11 +325,53 @@ class Launcher:
                 alvo = self.jogo / caminho_seguro(rel)
                 if alvo.exists():
                     alvo.unlink()
+            for item, _origem in baixados:
+                if item.get("extrair_para"):
+                    self._extrair_pacote(item)
+                    self.log(f"  extraído: {item['caminho']} -> "
+                             f"{item['extrair_para']}/")
             self._salvar_instalado(manifesto)
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
         self.log(f"Atualizado para {manifesto['versao']}. Bora cantar!")
         return manifesto["versao"]
+
+
+    def _extrair_pacote(self, item):
+        """Extrai um item zip do manifesto (ex.: vendor_app.zip -> vendor_app/).
+
+        A release traz pastas grandes como UM zip asset; o launcher baixa,
+        confere o hash e extrai aqui. Caminhos perigosos são recusados.
+        """
+        rel_zip = caminho_seguro(item["caminho"])
+        rel_destino = caminho_seguro(item["extrair_para"])
+        pacote = self.jogo / rel_zip
+        destino = self.jogo / rel_destino
+        temporario = self.jogo / (rel_destino.name + ".novo")
+        shutil.rmtree(temporario, ignore_errors=True)
+        temporario.mkdir(parents=True)
+        try:
+            with zipfile.ZipFile(pacote) as z:
+                for info in z.infolist():
+                    nome = info.filename.replace("\\", "/")
+                    partes = Path(nome).parts
+                    if nome.startswith("/") or ".." in partes or not partes:
+                        raise ValueError(f"caminho perigoso no zip: {nome!r}")
+                    alvo = temporario / nome
+                    if info.is_dir():
+                        alvo.mkdir(parents=True, exist_ok=True)
+                    else:
+                        alvo.parent.mkdir(parents=True, exist_ok=True)
+                        with z.open(info) as origem, open(alvo, "wb") as saida:
+                            shutil.copyfileobj(origem, saida)
+            shutil.rmtree(destino, ignore_errors=True)
+            temporario.replace(destino)
+            (destino / ".extraido.json").write_text(json.dumps(
+                {"sha256": item["sha256"]}, ensure_ascii=False),
+                encoding="utf-8")
+        except Exception:
+            shutil.rmtree(temporario, ignore_errors=True)
+            raise
 
     def _garantir_estado(self):
         self.estado_dir.mkdir(parents=True, exist_ok=True)
@@ -376,6 +419,10 @@ class Launcher:
                 destino = self.jogo / rel
                 destino.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(origem, destino)
+        for item in antigo.get("arquivos", []):
+            if item.get("extrair_para") and \
+                    (self.jogo / caminho_seguro(item["caminho"])).exists():
+                self._extrair_pacote(item)
         self._salvar_instalado(antigo)
         self.log(f"Rollback feito: voltou para {antigo['versao']}.")
         return antigo["versao"]
